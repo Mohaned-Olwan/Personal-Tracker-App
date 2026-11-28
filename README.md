@@ -5,7 +5,8 @@ Cross-platform personal tracker: **Android APK** + **Web / iPhone PWA**, built w
 Nutrition (with AI macro estimates) · Prayers · Training & PRs · Sleep · Habits to build / stop · Tasks · Finance · Notes · AI Coach · Dashboard with 7-day trends.
 
 - **Web:** `https://mohaned-olwan.github.io/Personal-Tracker-App/`
-- **Android:** APK via EAS Build (see below)
+- **Android APK (always latest):** https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/PersonalTracker.apk
+  Built automatically by `.github/workflows/build-apk.yml` on every push to `main` (≈25 min). EAS / local builds below are optional.
 
 ---
 
