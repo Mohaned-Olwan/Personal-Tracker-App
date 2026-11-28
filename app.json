@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Personal Tracker",
+    "slug": "personal-tracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "personaltracker",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0A0E13",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mohanedolwan.personaltracker"
+    },
+    "android": {
+      "package": "com.mohanedolwan.personaltracker",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0A0E13",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [{ "scheme": "personaltracker", "host": "login-callback" }]
+        }
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "name": "Personal Tracker",
+      "shortName": "Tracker",
+      "description": "Nutrition, prayers, training, habits, tasks, finance and an AI coach in one place.",
+      "themeColor": "#0A0E13",
+      "backgroundColor": "#0A0E13",
+      "lang": "en"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0A0E13"
+        }
+      ]
+    ],
+    "experiments": {
+      "baseUrl": "/Personal-Tracker-App",
+      "typedRoutes": false
+    }
+  }
+}

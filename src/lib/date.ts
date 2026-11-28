@@ -1,0 +1,76 @@
+// All dates are LOCAL calendar dates in YYYY-MM-DD. Never use toISOString() for
+// log_date: it converts to UTC and shifts the day for anyone east/west of GMT.
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export function toYMD(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function fromYMD(s: string): Date {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+export function today(): string {
+  return toYMD(new Date());
+}
+
+export function addDays(ymd: string, n: number): string {
+  const d = fromYMD(ymd);
+  d.setDate(d.getDate() + n);
+  return toYMD(d);
+}
+
+/** Inclusive list of the last `n` days ending at `end` (oldest first). */
+export function lastNDays(n: number, end: string = today()): string[] {
+  return Array.from({ length: n }, (_, i) => addDays(end, i - (n - 1)));
+}
+
+export function diffDays(a: string, b: string): number {
+  return Math.round((fromYMD(a).getTime() - fromYMD(b).getTime()) / 86_400_000);
+}
+
+export function isValidYMD(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  return toYMD(fromYMD(s)) === s;
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function weekday(ymd: string): string {
+  return DAYS[fromYMD(ymd).getDay()];
+}
+
+export function prettyDate(ymd: string): string {
+  const t = today();
+  if (ymd === t) return 'Today';
+  if (ymd === addDays(t, -1)) return 'Yesterday';
+  if (ymd === addDays(t, 1)) return 'Tomorrow';
+  const d = fromYMD(ymd);
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${
+    d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''
+  }`;
+}
+
+export function prettyDateTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function startOfMonth(ymd: string = today()): string {
+  const d = fromYMD(ymd);
+  return toYMD(new Date(d.getFullYear(), d.getMonth(), 1));
+}
+
+/** "23:30" or "23:30:00" -> "23:30:00"; returns null if invalid. */
+export function normalizeTime(s: string): string | null {
+  const m = s.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return `${pad(h)}:${pad(min)}:00`;
+}
