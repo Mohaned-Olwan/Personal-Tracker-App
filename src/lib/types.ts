@@ -1,3 +1,15 @@
+export type Gender = 'male' | 'female';
+export type Religion = 'muslim' | 'christian' | 'jewish' | 'other' | 'prefer_not_to_say';
+export type Activity = 'low' | 'medium' | 'high';
+
+export const RELIGIONS: { value: Religion; label: string }[] = [
+  { value: 'muslim', label: 'Muslim' },
+  { value: 'christian', label: 'Christian' },
+  { value: 'jewish', label: 'Jewish' },
+  { value: 'other', label: 'Other' },
+  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+];
+
 export type Profile = {
   user_id: string;
   name: string | null;
@@ -6,6 +18,75 @@ export type Profile = {
   calories_target: number | null;
   protein_target: number | null;
   updated_at?: string | null;
+  // v2
+  gender: Gender | null;
+  religion: Religion | null;
+  timezone: string;
+  day_start_hour: number;
+  activity_level: Activity | null;
+  target_weight_kg: number | null;
+  target_date: string | null;
+  bmi: number | null;
+  targets_source: 'ai' | 'manual';
+  plan_summary: string | null;
+  plan_updated_at: string | null;
+  measurements_enabled: boolean;
+  theme: string;
+  period_length_days: number;
+  cycle_length_days: number;
+  ai_include_period: boolean;
+};
+
+/** A profile is "complete" once the v2 onboarding fields exist. */
+export const isProfileComplete = (p: Profile | null) =>
+  !!p && !!p.name && !!p.dob && !!p.gender && !!p.religion && !!p.height_cm && !!p.activity_level;
+
+export type BodyLog = {
+  id?: string;
+  log_date: string;
+  weight_kg: number | null;
+  l_arm_cm: number | null;
+  r_arm_cm: number | null;
+  chest_cm: number | null;
+  waist_cm: number | null;
+  l_thigh_cm: number | null;
+  r_thigh_cm: number | null;
+  note?: string | null;
+};
+
+export const MEASUREMENTS: { key: keyof BodyLog; label: string }[] = [
+  { key: 'chest_cm', label: 'Chest' },
+  { key: 'waist_cm', label: 'Waist' },
+  { key: 'l_arm_cm', label: 'L arm' },
+  { key: 'r_arm_cm', label: 'R arm' },
+  { key: 'l_thigh_cm', label: 'L thigh' },
+  { key: 'r_thigh_cm', label: 'R thigh' },
+];
+
+export type PeriodCycle = { id: string; start_date: string; end_date: string | null };
+export type Flow = 'spotting' | 'light' | 'medium' | 'heavy';
+export type PeriodDayLog = {
+  id?: string;
+  log_date: string;
+  flow: Flow | null;
+  symptoms: string[];
+  mood: string | null;
+  note: string | null;
+};
+
+export type CoachPlan = {
+  calories_target: number;
+  protein_target: number;
+  carbs_target: number | null;
+  fat_target: number | null;
+  weekly_change_kg: number | null;
+  target_weight_kg: number | null;
+  target_date: string | null;
+  activity_level: Activity | null;
+  summary: string;
+  bmi: number | null;
+  bmr: number | null;
+  tdee: number | null;
 };
 
 export type Meal = {
@@ -46,8 +127,34 @@ export type SleepRow = {
   sleep_hours: number | null;
 };
 
-export type Habit = { id: string; habit_name: string; is_active: boolean; created_at: string };
-export type HabitLog = { id?: string; habit_id: string; log_date: string; completed: boolean };
+export type Habit = {
+  id: string;
+  habit_name: string;
+  is_active: boolean;
+  created_at: string;
+  color: string;
+  icon: string;
+  goal_type: 'check' | 'count';
+  target_count: number | null;
+  unit: string | null;
+  sort_order: number;
+};
+export type HabitLog = {
+  id?: string;
+  habit_id: string;
+  log_date: string;
+  completed: boolean;
+  count?: number | null;
+  note?: string | null;
+};
+export type HabitStreak = {
+  habit_id: string;
+  current_streak: number;
+  best_streak: number;
+  last_completed: string | null;
+  total_completed: number;
+  days_tracked: number;
+};
 
 export type HabitToStop = {
   id: string;
@@ -55,6 +162,8 @@ export type HabitToStop = {
   goal_days: number | null;
   is_active: boolean;
   created_at: string;
+  color?: string;
+  icon?: string;
 };
 export type HabitStopLog = {
   id?: string;

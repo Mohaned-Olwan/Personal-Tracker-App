@@ -10,6 +10,21 @@ Nutrition (with AI macro estimates) · Prayers · Training & PRs · Sleep · Hab
 
 ---
 
+## v2 features
+
+- **Side menu** (☰ top-left, animated; pinned on desktop) instead of bottom tabs
+- **6 themes** (Onyx, Midnight, Graphite, Ocean, Paper, Blush) — Settings → Theme, saved to your profile
+- **Onboarding → AI goal coach**: weight, target, deadline, activity → the coach negotiates a realistic plan; server computes BMI/BMR/TDEE and safety-checks the targets
+- **Settings**: manual target override, re-run coach, day-start hour (night shifts), timezone, measurements on/off
+- **Weight & Body**: daily weight, optional measurements (arms, chest, waist, thighs), trend chart, 7-day average
+- **Cycle** (shown for female profiles): period logging, predictions, fertile window, symptoms/mood
+- **Habits redesign**: icons, colours, yes/no or counted habits, 17-week grid, streaks (DB view), per-day journal
+- Prayers shown only when religion = Muslim
+
+## Supabase
+
+`supabase/migrations/` holds every schema change; `supabase/functions/ai-assistant/` is the deployed edge function source.
+
 ## Security model
 
 - The only values in this repo are `SUPABASE_URL` and the **publishable (anon) key** in `src/lib/supabase.ts`. That key is designed to be public; Row-Level Security (`auth.uid() = user_id`) on every table is what protects data.

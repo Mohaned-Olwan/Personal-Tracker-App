@@ -12,9 +12,28 @@ export function fromYMD(s: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-export function today(): string {
-  return toYMD(new Date());
+/**
+ * "Day start hour": with 4, anything logged before 04:00 still counts as the
+ * previous day — so a night shift doesn't split one day into two.
+ * Set from the user's profile on login (see lib/auth.tsx).
+ */
+let DAY_START_HOUR = 0;
+export function setDayStartHour(h: number) {
+  DAY_START_HOUR = Math.max(0, Math.min(12, Math.round(h || 0)));
 }
+
+export function today(): string {
+  return toYMD(new Date(Date.now() - DAY_START_HOUR * 3_600_000));
+}
+
+/** Age in whole years on a given day. */
+export function ageOn(dob: string, on: string = today()): number {
+  const [y, m, d] = dob.split('-').map(Number);
+  const [ty, tm, td] = on.split('-').map(Number);
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
+}
+
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 export function addDays(ymd: string, n: number): string {
   const d = fromYMD(ymd);

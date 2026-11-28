@@ -1,12 +1,25 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { useTheme } from '@/lib/theme';
+import { THEMES, ThemeProvider, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
+
+/** When the profile loads, adopt the theme saved on it (once per sign-in). */
+function ThemeSync() {
+  const { profile } = useAuth();
+  const { setThemeId } = useThemeControl();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    if (!profile || applied.current === profile.user_id) return;
+    applied.current = profile.user_id;
+    if (profile.theme && profile.theme in THEMES) setThemeId(profile.theme as ThemeId);
+  }, [profile, setThemeId]);
+  return null;
+}
 
 function RootStack() {
   const { status } = useAuth();
@@ -25,28 +38,26 @@ function RootStack() {
       <StatusBar style={c.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: c.bg },
-          headerTintColor: c.text,
-          headerTitleStyle: { fontWeight: '800' },
-          headerShadowVisible: false,
+          headerShown: false,
           contentStyle: { backgroundColor: c.bg },
+          animation: 'fade',
         }}
       >
+        {/* Main app: only once profile + goals are set */}
         <Stack.Protected guard={status === 'ready'}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="prayers" options={{ title: 'Prayers' }} />
-          <Stack.Screen name="training" options={{ title: 'Training & Sleep' }} />
-          <Stack.Screen name="finance" options={{ title: 'Finance' }} />
-          <Stack.Screen name="notes" options={{ title: 'Notes' }} />
-          <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        {/* Goal-setting chat: forced after onboarding, reachable later from Settings */}
+        <Stack.Protected guard={status === 'needsGoals' || status === 'ready'}>
+          <Stack.Screen name="goal-coach" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'}>
-          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="login" />
         </Stack.Protected>
         <Stack.Protected guard={status === 'needsProfile'}>
-          <Stack.Screen name="onboarding" options={{ title: 'Set up your profile' }} />
+          <Stack.Screen name="onboarding" />
         </Stack.Protected>
-        <Stack.Screen name="login-callback" options={{ headerShown: false }} />
+        <Stack.Screen name="login-callback" />
       </Stack>
     </View>
   );
@@ -55,9 +66,12 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <RootStack />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <ThemeSync />
+          <RootStack />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

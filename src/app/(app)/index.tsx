@@ -7,7 +7,9 @@ import { useAuth } from '@/lib/auth';
 import { lastNDays, prettyDate, today, weekday } from '@/lib/date';
 import { cleanStreak, fmtCompact, fmtMoney, prayersDone, prayerStreak, sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/lib/theme';
+import { analyze } from '@/lib/cycle';
+import { LineChart } from '@/components/LineChart';
+import { tint, useTheme } from '@/lib/theme';
 import {
   PRAYERS,
   type FinanceRow,
@@ -16,6 +18,7 @@ import {
   type HabitStopLog,
   type HabitToStop,
   type Meal,
+  type PeriodCycle,
   type PrayerRow,
   type SleepRow,
   type TrainingSet,
@@ -34,6 +37,8 @@ type Data = {
   stopLogs: HabitStopLog[];
   openTasks: number;
   highTasks: number;
+  weights: { log_date: string; weight_kg: number }[];
+  cycles: PeriodCycle[];
 };
 
 const EMPTY: Data = {
@@ -48,6 +53,8 @@ const EMPTY: Data = {
   stopLogs: [],
   openTasks: 0,
   highTasks: 0,
+  weights: [],
+  cycles: [],
 };
 
 function greeting() {
@@ -62,6 +69,8 @@ export default function Dashboard() {
   const c = useTheme();
   const { profile, session } = useAuth();
   const uid = session!.user.id;
+  const isMuslim = profile?.religion === 'muslim';
+  const isFemale = profile?.gender === 'female';
   const [d, setD] = useState<Data>(EMPTY);
   const days = lastNDays(7);
   const start = days[0];
@@ -69,7 +78,7 @@ export default function Dashboard() {
 
   const { refreshing, reload } = useLoader(async () => {
     const prayerStart = lastNDays(90)[0];
-    const [meals, sleep, training, finance, prayers, habits, habitLogs, stops, stopLogs, tasks] = await Promise.all([
+    const [meals, sleep, training, finance, prayers, habits, habitLogs, stops, stopLogs, tasks, weights, cycles] = await Promise.all([
       supabase.from('calories').select('*').gte('log_date', start).lte('log_date', t),
       supabase.from('sleep').select('*').gte('log_date', start).lte('log_date', t),
       supabase.from('training').select('*').gte('log_date', start).lte('log_date', t),
@@ -80,6 +89,10 @@ export default function Dashboard() {
       supabase.from('habits_to_stop').select('*').eq('is_active', true),
       supabase.from('habit_stop_logs').select('*'),
       supabase.from('tasks').select('id,priority,due_date').eq('is_completed', false),
+      supabase.from('body_logs').select('log_date,weight_kg').not('weight_kg', 'is', null).gte('log_date', lastNDays(60)[0]).order('log_date'),
+      isFemale
+        ? supabase.from('period_cycles').select('id,start_date,end_date').order('start_date')
+        : Promise.resolve({ data: [] as PeriodCycle[], error: null }),
     ]);
     const openT = must(tasks) as { priority: string; due_date: string | null }[];
     setD({
@@ -94,6 +107,8 @@ export default function Dashboard() {
       stopLogs: must(stopLogs),
       openTasks: openT.filter((x) => !x.due_date || x.due_date <= t).length,
       highTasks: openT.filter((x) => x.priority === 'high').length,
+      weights: (must(weights) as { log_date: string; weight_kg: number }[]).map((w) => ({ ...w, weight_kg: Number(w.weight_kg) })),
+      cycles: must(cycles) as PeriodCycle[],
     });
   }, []);
 
@@ -120,8 +135,8 @@ export default function Dashboard() {
   const todayPrayer = d.prayers.find((p) => p.log_date === t);
 
   const possible = d.habits.length * 7;
-  const done = d.habitLogs.filter((l) => l.completed && d.habits.some((h) => h.id === l.habit_id)).length;
-  const habitPct = possible ? Math.round((done / possible) * 100) : 0;
+  const done = d.habitLogs.filter((l) => l.completed && days.includes(l.log_date) && d.habits.some((h) => h.id === l.habit_id)).length;
+  const habitPct = possible ? Math.min(100, Math.round((done / possible) * 100)) : 0;
 
   const togglePrayer = async (key: (typeof PRAYERS)[number]['key']) => {
     const base: PrayerRow = todayPrayer ?? { log_date: t, fajr: false, duhr: false, asr: false, maghreb: false, ishaa: false };
@@ -130,6 +145,52 @@ export default function Dashboard() {
     const { id: _id, ...row } = next;
     await supabase.from('prayers').upsert({ ...row, user_id: uid }, { onConflict: 'user_id,log_date' });
   };
+
+  // ---- weight card ----
+  const lastW = d.weights[d.weights.length - 1];
+  const goalW = profile?.target_weight_kg != null ? Number(profile.target_weight_kg) : null;
+  const weightCard = (
+    <Card onPress={() => router.push('/body')}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <H2>Weight</H2>
+        <Text style={{ color: c.accent, fontWeight: '700' }}>{lastW?.log_date === t ? 'Logged today' : 'Weigh in'}</Text>
+      </Row>
+      <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <Text style={{ color: c.text, fontSize: 30, fontWeight: '800' }}>
+          {lastW ? lastW.weight_kg.toFixed(1) : '—'}
+          <Text style={{ color: c.muted, fontSize: 15 }}> kg</Text>
+        </Text>
+        {goalW != null && lastW ? (
+          <Muted>
+            {Math.abs(lastW.weight_kg - goalW).toFixed(1)} kg to goal ({goalW})
+          </Muted>
+        ) : null}
+      </Row>
+      {d.weights.length >= 2 ? (
+        <LineChart height={70} points={d.weights.map((w) => ({ label: prettyDate(w.log_date), value: w.weight_kg }))} format={(v) => v.toFixed(1)} />
+      ) : null}
+    </Card>
+  );
+
+  // ---- cycle card ----
+  const ci = isFemale ? analyze(d.cycles, profile?.cycle_length_days ?? 28, profile?.period_length_days ?? 5, t) : null;
+  const cycleCard = ci ? (
+    <Card onPress={() => router.push('/period')} style={{ backgroundColor: tint('#F43F5E', c.dark ? 0.12 : 0.07), borderColor: tint('#F43F5E', 0.3) }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <H2>Cycle</H2>
+        {ci.phase ? <Text style={{ color: '#F43F5E', fontWeight: '800' }}>{ci.phase} · day {ci.cycleDay}</Text> : null}
+      </Row>
+      <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>
+        {!ci.lastStart
+          ? 'Log your last period to start predictions'
+          : ci.ongoing
+            ? `Period day ${ci.cycleDay}`
+            : ci.lateBy
+              ? `${ci.lateBy} day${ci.lateBy === 1 ? '' : 's'} late`
+              : `Next period in ${ci.daysUntilNext} day${ci.daysUntilNext === 1 ? '' : 's'}`}
+      </Text>
+    </Card>
+  ) : null;
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
@@ -151,6 +212,10 @@ export default function Dashboard() {
         <Progress label="Protein" value={pro} max={proT} unit="g" color={c.info} />
       </Card>
 
+      {weightCard}
+      {cycleCard}
+
+      {isMuslim ? (
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <H2>Prayers today</H2>
@@ -181,9 +246,12 @@ export default function Dashboard() {
           })}
         </Row>
       </Card>
+      ) : null}
 
       <Row gap={10} style={{ flexWrap: 'wrap' }}>
-        <Stat label="Prayer streak" icon="moon-outline" value={`${pStreak}d`} sub="all 5 prayed" tone={pStreak > 0 ? 'good' : 'neutral'} />
+        {isMuslim ? (
+          <Stat label="Prayer streak" icon="moon-outline" value={`${pStreak}d`} sub="all 5 prayed" tone={pStreak > 0 ? 'good' : 'neutral'} />
+        ) : null}
         <Stat
           label="Habits (7d)"
           icon="flame-outline"

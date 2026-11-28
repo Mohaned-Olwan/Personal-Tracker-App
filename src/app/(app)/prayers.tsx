@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card, DateStepper, H2, Muted, notify, Row, Screen, Stat } from '@/components/ui';
@@ -14,7 +15,7 @@ const blank = (log_date: string): PrayerRow => ({ log_date, fajr: false, duhr: f
 
 export default function Prayers() {
   const c = useTheme();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState<PrayerRow[]>([]);
   const history = lastNDays(14);
@@ -40,6 +41,8 @@ export default function Prayers() {
   const last7 = lastNDays(7);
   const done7 = last7.reduce((n, d) => n + prayersDone(rows.find((r) => r.log_date === d)), 0);
   const fajr7 = last7.filter((d) => rows.find((r) => r.log_date === d)?.fajr).length;
+
+  if (profile?.religion !== 'muslim') return <Redirect href="/" />;
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>

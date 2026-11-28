@@ -1,0 +1,239 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, usePathname } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  BackHandler,
+  Easing,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '@/lib/auth';
+import { SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
+import { useTheme } from '@/lib/theme';
+
+const PANEL_W = 290;
+const WIDE = 1000; // at or above this width the sidebar is always visible
+
+/**
+ * App frame: top bar with a ☰ button + slide-in sidebar.
+ * Phones: the sidebar slides over the content with a dimmed backdrop and
+ * its items cascade in. Wide screens (desktop browser): sidebar is pinned.
+ */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const pathname = usePathname();
+  const wide = width >= WIDE;
+
+  const [open, setOpen] = useState(false);
+  const progress = useRef(new Animated.Value(0)).current; // 0 closed -> 1 open
+
+  const animate = useCallback(
+    (to: 0 | 1) => {
+      if (to === 1) setOpen(true);
+      Animated.timing(progress, {
+        toValue: to,
+        duration: to ? 320 : 220,
+        easing: to ? Easing.out(Easing.exp) : Easing.in(Easing.cubic),
+        useNativeDriver: Platform.OS !== 'web',
+      }).start(({ finished }) => finished && to === 0 && setOpen(false));
+    },
+    [progress],
+  );
+
+  // Android hardware back closes the menu first.
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      animate(0);
+      return true;
+    });
+    return () => sub.remove();
+  }, [open, animate]);
+
+  // Close on navigation.
+  useEffect(() => {
+    if (open) animate(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
+  const go = (item: NavItem) => {
+    if (item.path !== pathname) router.navigate(item.path as never);
+    else if (!wide) animate(0);
+  };
+
+  const title = titleFor(pathname);
+
+  const topBar = (
+    <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: c.bg }]}>
+      {!wide ? (
+        <Pressable
+          onPress={() => animate(open ? 0 : 1)}
+          hitSlop={10}
+          accessibilityLabel="Open menu"
+          style={({ pressed }) => [styles.menuBtn, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <MenuGlyph color={c.text} />
+        </Pressable>
+      ) : null}
+      <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
+  );
+
+  if (wide) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.bg }}>
+        <View style={[styles.pinned, { borderColor: c.border, backgroundColor: c.card }]}>
+          <SidebarContent pathname={pathname} onSelect={go} insetsTop={insets.top} />
+        </View>
+        <View style={{ flex: 1 }}>
+          {topBar}
+          {children}
+        </View>
+      </View>
+    );
+  }
+
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-PANEL_W - 20, 0] });
+  const backdrop = progress.interpolate({ inputRange: [0, 1], outputRange: [0, c.dark ? 0.6 : 0.35] });
+  const contentShift = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 24] });
+  const contentScale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Animated.View
+        style={{ flex: 1, transform: [{ translateX: contentShift }, { scale: contentScale }] }}
+      >
+        {topBar}
+        {children}
+      </Animated.View>
+
+      {open ? (
+        <>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: backdrop }]}>
+            <Pressable style={{ flex: 1 }} onPress={() => animate(0)} accessibilityLabel="Close menu" />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.panel,
+              { width: PANEL_W, backgroundColor: c.card, borderColor: c.border, transform: [{ translateX }] },
+            ]}
+          >
+            <SidebarContent pathname={pathname} onSelect={go} insetsTop={insets.top} progress={progress} />
+          </Animated.View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function SidebarContent({
+  pathname,
+  onSelect,
+  insetsTop,
+  progress,
+}: {
+  pathname: string;
+  onSelect: (i: NavItem) => void;
+  insetsTop: number;
+  progress?: Animated.Value;
+}) {
+  const c = useTheme();
+  const { profile } = useAuth();
+  const sections = visibleNav(profile);
+  let idx = 0;
+
+  const row = (item: NavItem) => {
+    const active = item.path === '/' ? pathname === '/' : pathname.startsWith(item.path);
+    const i = idx++;
+    // Staggered cascade: each row slides/fades in a little after the previous one.
+    const start = Math.min(0.15 + i * 0.05, 0.8);
+    const anim = progress
+      ? {
+          opacity: progress.interpolate({ inputRange: [0, start, 1], outputRange: [0, 0, 1] }),
+          transform: [{ translateX: progress.interpolate({ inputRange: [0, start, 1], outputRange: [-16, -16, 0] }) }],
+        }
+      : null;
+    return (
+      <Animated.View key={item.path} style={anim}>
+        <Pressable
+          onPress={() => onSelect(item)}
+          style={({ pressed }) => [
+            styles.item,
+            { backgroundColor: active ? c.accentSoft : pressed ? c.cardAlt : 'transparent' },
+          ]}
+        >
+          <Ionicons name={(active ? item.icon : `${item.icon}-outline`) as never} size={20} color={active ? c.accent : c.muted} />
+          <Text style={{ color: active ? c.accent : c.text, fontWeight: active ? '800' : '600', fontSize: 15 }}>{item.title}</Text>
+        </Pressable>
+      </Animated.View>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1, paddingTop: insetsTop + 14 }}>
+      <View style={styles.brand}>
+        <View style={[styles.brandMark, { backgroundColor: c.accent }]}>
+          <Ionicons name="checkmark" size={18} color={c.accentText} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>Personal Tracker</Text>
+          <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
+            {profile?.name ?? ''}
+          </Text>
+        </View>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 16 }}>
+        {sections.map((s) => (
+          <View key={s.label} style={{ marginTop: 14 }}>
+            <Text style={[styles.section, { color: c.muted }]}>{s.label}</Text>
+            {s.items.map(row)}
+          </View>
+        ))}
+      </ScrollView>
+      <View style={{ padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>{row(SETTINGS_ITEM)}</View>
+    </View>
+  );
+}
+
+/** Three-line menu glyph with a shorter middle bar. */
+function MenuGlyph({ color }: { color: string }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ width: 18, height: 2, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ width: 12, height: 2, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ width: 18, height: 2, borderRadius: 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
+  menuBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, flex: 1 },
+  panel: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRightWidth: 1,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    overflow: 'hidden',
+  },
+  pinned: { width: 260, borderRightWidth: 1 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18 },
+  brandMark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  section: { fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginLeft: 12, marginBottom: 6 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12 },
+});

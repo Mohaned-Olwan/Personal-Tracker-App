@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { ChatBubble } from '@/components/ChatBubble';
 import { Chip, confirmAsync, IconBtn, Muted, Row } from '@/components/ui';
 import { coachChat, type ChatMessage } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
@@ -70,7 +71,7 @@ export default function Coach() {
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: c.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}
     >
       <ScrollView
         ref={scroll as never}
@@ -93,30 +94,9 @@ export default function Coach() {
             <IconBtn name="trash-outline" onPress={clear} label="Clear chat" />
           </Row>
         )}
-        {messages.map((m, i) => {
-          const mine = m.role === 'user';
-          return (
-            <View
-              key={i}
-              style={{
-                alignSelf: mine ? 'flex-end' : 'flex-start',
-                maxWidth: '88%',
-                backgroundColor: mine ? c.accent : c.card,
-                borderColor: c.border,
-                borderWidth: mine ? 0 : 1,
-                borderRadius: 16,
-                borderBottomRightRadius: mine ? 4 : 16,
-                borderBottomLeftRadius: mine ? 16 : 4,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-              }}
-            >
-              <Text selectable style={{ color: mine ? c.accentText : c.text, fontSize: 15, lineHeight: 22 }}>
-                {m.content}
-              </Text>
-            </View>
-          );
-        })}
+        {messages.map((m, i) => (
+          <ChatBubble key={i} role={m.role} content={m.content} />
+        ))}
         {busy ? (
           <Row gap={8} style={{ paddingVertical: 6 }}>
             <ActivityIndicator color={c.accent} />

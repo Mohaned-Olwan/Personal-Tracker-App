@@ -49,3 +49,30 @@ export async function coachChat(prompt: string, history: ChatMessage[]): Promise
   });
   return res?.reply ?? '';
 }
+
+export type GoalMetrics = {
+  age: number | null;
+  sex: string | null;
+  height_cm: number | null;
+  current_weight_kg: number | null;
+  bmi: number | null;
+  bmi_category: string | null;
+  bmr: number | null;
+  tdee: number | null;
+  target_weight_kg: number | null;
+  target_date: string | null;
+  weeks_to_target: number | null;
+  required_weekly_change_kg: number | null;
+};
+
+export type GoalResponse = {
+  reply: string;
+  plan: import('./types').CoachPlan | null;
+  metrics: GoalMetrics;
+  warnings: string[];
+};
+
+/** Goal-setting conversation. The server computes BMI/BMR/TDEE and safety-checks any plan. */
+export async function goalSetup(prompt: string, history: ChatMessage[]): Promise<GoalResponse> {
+  return invoke<GoalResponse>({ mode: 'goal_setup', prompt, history: history.slice(-24) });
+}

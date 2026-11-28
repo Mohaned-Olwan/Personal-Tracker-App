@@ -3,13 +3,21 @@ import * as WebBrowser from 'expo-web-browser';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
-import type { Profile } from './types';
+import { setDayStartHour } from './date';
+import { isProfileComplete, type Profile } from './types';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export const NATIVE_REDIRECT = 'personaltracker://login-callback';
 
-type Status = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
+// loading -> signedOut -> needsProfile (onboarding) -> needsGoals (AI coach sets targets) -> ready
+type Status = 'loading' | 'signedOut' | 'needsProfile' | 'needsGoals' | 'ready';
+
+function statusFor(p: Profile | null): Status {
+  if (!isProfileComplete(p)) return 'needsProfile';
+  if (!p!.plan_updated_at) return 'needsGoals';
+  return 'ready';
+}
 
 type AuthCtx = {
   status: Status;
@@ -19,6 +27,8 @@ type AuthCtx = {
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   setProfile: (p: Profile) => void;
+  /** Update profile columns in the DB and in memory. Throws on error. */
+  updateProfile: (patch: Partial<Profile>) => Promise<Profile>;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -70,8 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) {
       console.warn('profile load failed', error.message);
     }
-    setProfileState((data as Profile) ?? null);
-    setStatus(data ? 'ready' : 'needsProfile');
+    const p = (data as Profile) ?? null;
+    if (p) setDayStartHour(p.day_start_hour ?? 0);
+    setProfileState(p);
+    setStatus(statusFor(p));
   }, []);
 
   useEffect(() => {
@@ -135,13 +147,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile]);
 
   const setProfile = useCallback((p: Profile) => {
+    setDayStartHour(p.day_start_hour ?? 0);
     setProfileState(p);
-    setStatus('ready');
+    setStatus(statusFor(p));
   }, []);
+
+  const updateProfile = useCallback(
+    async (patch: Partial<Profile>) => {
+      const { data: s } = await supabase.auth.getSession();
+      const uid = s.session?.user.id;
+      if (!uid) throw new Error('Not signed in');
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq('user_id', uid)
+        .select()
+        .single();
+      if (error) throw error;
+      setProfile(data as Profile);
+      return data as Profile;
+    },
+    [setProfile],
+  );
 
   return (
     <Ctx.Provider
-      value={{ status, session, profile, signInWithGoogle, signOut, refreshProfile, setProfile }}
+      value={{ status, session, profile, signInWithGoogle, signOut, refreshProfile, setProfile, updateProfile }}
     >
       {children}
     </Ctx.Provider>
