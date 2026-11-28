@@ -1,0 +1,73 @@
+name: Build Android APK
+
+# Builds a sideloadable APK on GitHub's runners (no Expo account needed)
+# and publishes it to the "apk-latest" release so the download link never changes:
+# https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/PersonalTracker.apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/deploy-web.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+        env:
+          CI: 1
+
+      - name: Assemble release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/PersonalTracker.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PersonalTracker-apk
+          path: out/PersonalTracker.apk
+
+      - name: Publish to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest out/PersonalTracker.apk \
+            --title "Personal Tracker APK (build ${{ github.run_number }})" \
+            --notes "Built from ${{ github.sha }}. Install: download PersonalTracker.apk on your Android phone, allow 'Install unknown apps', open it." \
+            --latest
