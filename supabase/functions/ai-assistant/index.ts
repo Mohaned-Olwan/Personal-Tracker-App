@@ -246,6 +246,38 @@ function validatePlan(plan: any, m: ReturnType<typeof computeMetrics>) {
 }
 
 // ---------------------------------------------------------------------
+// Menstrual cycle: where she is today (same maths as the app's Cycle tab)
+// ---------------------------------------------------------------------
+function cycleNow(cyclesDesc: any[], defCycle: number, defPeriod: number, today: string) {
+  const asc = [...cyclesDesc].filter((c) => c.start_date <= today).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  if (!asc.length) return null;
+  const dd = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000);
+  const gaps = asc.slice(1).map((c, i) => dd(c.start_date, asc[i].start_date)).filter((g) => g >= 15 && g <= 60).slice(-6);
+  const avgCycle = gaps.length >= 2 ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : defCycle;
+  const lens = asc.filter((c) => c.end_date).map((c) => dd(c.end_date, c.start_date) + 1).filter((n) => n >= 1 && n <= 15).slice(-6);
+  const avgPeriod = lens.length ? Math.round(lens.reduce((a, b) => a + b, 0) / lens.length) : defPeriod;
+  const last = asc[asc.length - 1];
+  const cycle_day = dd(today, last.start_date) + 1;
+  const next = addDays(last.start_date, avgCycle);
+  const ovulation = addDays(next, -14);
+  const periodEnd = last.end_date ?? addDays(last.start_date, avgPeriod - 1);
+  const phase = today <= periodEnd ? "menstrual" : today < addDays(ovulation, -5) ? "follicular" : today <= addDays(ovulation, 1) ? "ovulation" : "luteal";
+  return { phase, cycle_day, avg_cycle_days: avgCycle, avg_period_days: avgPeriod, next_period_expected: next, days_until_next_period: dd(next, today), estimated_ovulation: ovulation };
+}
+
+const CYCLE_COACHING = `CYCLE-AWARE COACHING (only when cycle_now is present):
+- Tailor food & training advice to the current phase:
+  menstrual: iron + vitamin C, magnesium for cramps, train lighter if needed (don't skip by default);
+  follicular: appetite lowest & recovery best — push progressive overload, easiest phase for the calorie target;
+  ovulation: strength often peaks, warm up well (possible ligament laxity), keep hydration high;
+  luteal: resting energy +~100–300 kcal and stronger cravings — more protein/fibre/complex carbs, a planned treat,
+  less salt/caffeine if bloated; sessions feel harder late luteal — longer rests, steady cardio.
+- Interpret weight with the cycle: late-luteal and early-period scale jumps of 0.5–2 kg are usually water, not fat.
+  Compare to the same phase last cycle before concluding anything.
+- If she's on a cut, it's fine to place +100–200 kcal on late-luteal days as long as the WEEKLY average stays on target.
+- Cycle predictions are estimates — never present them as contraception or medical advice.`;
+
+// ---------------------------------------------------------------------
 // Context builder — 14 days raw + 15..90 days weekly summaries
 // ---------------------------------------------------------------------
 async function buildContext(sb: SupabaseClient) {
@@ -287,6 +319,10 @@ async function buildContext(sb: SupabaseClient) {
       .eq("status", "accepted").order("accepted_at", { ascending: false }).limit(1).then((r) => r.data?.[0] ?? null),
     sb.from("body_logs").select("weight_kg,log_date").not("weight_kg", "is", null).order("log_date", { ascending: false }).limit(1).then((r) => r.data?.[0] ?? null),
   ]);
+
+  const cycle_now = periodOk
+    ? cycleNow(periodCycles as any[], profile?.cycle_length_days ?? 28, profile?.period_length_days ?? 5, today)
+    : null;
 
   const habitName = new Map<string, string>([...habits, ...stops].map((h: any) => [h.id, h.habit_name]));
   const metrics = computeMetrics(profile, latestBody ? Number(latestBody.weight_kg) : null, today);
@@ -331,7 +367,7 @@ async function buildContext(sb: SupabaseClient) {
 
   const { user_id: _u, ...profileClean } = profile ?? {};
   return {
-    today, profile: profileClean, metrics, isMuslim, periodOk,
+    today, profile: profileClean, metrics, isMuslim, periodOk, cycle_now,
     context: {
       today,
       profile: profileClean,
@@ -353,7 +389,7 @@ async function buildContext(sb: SupabaseClient) {
       },
       weekly_summaries_days_15_to_90: weekly_summaries,
       weight_history_90d: body.filter((b: any) => b.weight_kg != null).map((b: any) => [b.log_date, +b.weight_kg]),
-      ...(periodOk ? { period_cycles: periodCycles } : {}),
+      ...(periodOk ? { period_cycles: periodCycles, cycle_now } : {}),
       tasks,
       recent_notes: notes,
     },
@@ -413,12 +449,13 @@ Return ONLY valid JSON with exact keys:
 
     // ---------------- MODE 2: coach chat ----------------
     if (mode === "chat") {
-      const { context, isMuslim } = await buildContext(sb);
+      const { context, isMuslim, cycle_now } = await buildContext(sb);
       const system = `${KAI}
 You coach across nutrition, training, sleep, habits, ${isMuslim ? "prayers, " : ""}tasks and money. Use their real logged data below to give concrete, personalised insight and the
 single highest-leverage next action. Call out inconsistencies honestly but stay constructive.
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
+${cycle_now ? CYCLE_COACHING : ""}
 USER DATA (last 14 days in detail, days 15-90 as weekly summaries):
 ${JSON.stringify(context)}`;
       const reply = await callLLM([{ role: "system", content: system }, ...safeHistory, { role: "user", content: prompt }]);
@@ -427,7 +464,7 @@ ${JSON.stringify(context)}`;
 
     // ---------------- MODE 3: goal setup (AI sets targets) ----------------
     if (mode === "goal_setup") {
-      const { context, metrics } = await buildContext(sb);
+      const { context, metrics, cycle_now } = await buildContext(sb);
       const system = `${KAI}
 Right now you are running a GOAL-SETTING conversation, acting with the rigour of a certified nutrition & body-composition coach.
 Open your first message with a short greeting as Kai, e.g. "Hey <name>, I'm Kai. Let's set a plan you can actually hit." 
@@ -465,9 +502,10 @@ When (and only when) finalising, set "plan" to:
  "weekly_change_kg": number (negative = loss, positive = gain), "target_weight_kg": number, "target_date": "YYYY-MM-DD",
  "activity_level": "low"|"medium"|"high", "summary": "<5-8 line plan in plain words incl. the behaviour rules>"}
 ${COACH_STYLE}
+${cycle_now ? CYCLE_COACHING + "\nIn the plan summary, add one line on how to handle the luteal phase (cravings, water weight)." : ""}
 
 Supporting context (recent logs, for realism):
-${JSON.stringify({ profile: context.profile, last_14_days: context.last_14_days, weekly: context.weekly_summaries_days_15_to_90 })}`;
+${JSON.stringify({ profile: context.profile, last_14_days: context.last_14_days, weekly: context.weekly_summaries_days_15_to_90, cycle_now })}`;
 
       const opener = prompt || "Start the goal-setting conversation.";
       const raw = await callLLM([{ role: "system", content: system }, ...safeHistory, { role: "user", content: opener }], true);

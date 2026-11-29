@@ -119,3 +119,66 @@ export const MOODS = ['great', 'good', 'ok', 'low', 'irritable', 'anxious'] as c
 export const FLOWS = ['spotting', 'light', 'medium', 'heavy'] as const;
 
 export const CYCLE_COLORS = { period: '#F43F5E', fertile: '#38BDF8', ovulation: '#0EA5E9' };
+
+/**
+ * Practical, evidence-informed guidance per phase. Kept deliberately modest:
+ * individual variation is large, so the advice is "what tends to help", not rules.
+ */
+export const PHASE_GUIDE: Record<Phase, { when: string; food: string[]; training: string[]; headsUp: string }> = {
+  Menstrual: {
+    when: 'Day 1 until bleeding stops (~3–7 days)',
+    food: [
+      'Iron-rich foods (red meat, liver, lentils, spinach) with vitamin C (citrus, peppers) to replace what you lose',
+      'Magnesium for cramps: dark chocolate, nuts, seeds, bananas',
+      'Warm meals, ginger or chamomile tea; keep protein steady and drink more water',
+    ],
+    training: [
+      'Train if you feel OK — no need to skip; drop intensity on heavy days',
+      'Walking, mobility, yoga or lighter lifting are great choices',
+      'Heat or light movement often eases cramps',
+    ],
+    headsUp: 'Low energy and cramps are normal. The scale may still be up from last week’s water retention.',
+  },
+  Follicular: {
+    when: 'After your period until ovulation',
+    food: [
+      'Appetite is usually at its lowest — the easiest phase to stick to your calorie target',
+      'Put carbs around training to fuel harder sessions',
+      'Fibre and fermented foods (yoghurt, pickles) support digestion',
+    ],
+    training: [
+      'Energy and recovery are rising — great window for heavy lifting and PR attempts',
+      'Good time for HIIT and learning new skills',
+      'Progressive overload: add weight or reps this phase',
+    ],
+    headsUp: 'This is usually your strongest stretch of the month — push here.',
+  },
+  Ovulation: {
+    when: 'Roughly 3 days around ovulation',
+    food: [
+      'Lighter meals with plenty of fruit, vegetables and fibre',
+      'Stay well hydrated',
+      'Keep protein high to support strong sessions',
+    ],
+    training: [
+      'Strength often peaks — go for your top sets',
+      'Warm up thoroughly and control landings; some research links this phase to looser ligaments',
+      'Great time for intense or competitive sessions',
+    ],
+    headsUp: 'Energy and confidence are often high. Fertile window — predictions are estimates, not contraception.',
+  },
+  Luteal: {
+    when: 'After ovulation until your next period (~10–14 days)',
+    food: [
+      'Resting energy rises slightly (~100–300 kcal/day) and cravings increase — plan more protein, fibre and complex carbs',
+      'Schedule a small planned treat instead of fighting cravings until they win',
+      'Less salt and caffeine if you bloat; magnesium & B6 foods (bananas, chickpeas, salmon, nuts)',
+    ],
+    training: [
+      'Keep lifting, but expect sessions to feel harder — especially the last week',
+      'Longer rests between sets; steady cardio over max-effort intervals late in the phase',
+      'You may tolerate heat less — hydrate and cool down properly',
+    ],
+    headsUp: 'The scale can jump 0.5–2 kg from water. Compare weight to the same phase last cycle, not to last week.',
+  },
+};

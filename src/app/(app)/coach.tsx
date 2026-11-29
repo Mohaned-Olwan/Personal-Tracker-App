@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -34,12 +35,19 @@ export default function Coach() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  // A screen (e.g. the cycle guide) can open Kai with a ready question: /coach?q=...
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const sentQ = useRef<string | null>(null);
+  const loaded = useRef(false);
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(key)
       .then((v) => v && setMessages(JSON.parse(v)))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        loaded.current = true;
+      });
   }, [key]);
 
   useEffect(() => {
@@ -47,10 +55,13 @@ export default function Coach() {
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
   }, [messages, key]);
 
+  const messagesRef = useRef<ChatMessage[]>([]);
+  messagesRef.current = messages;
+
   const send = async (text: string) => {
     const prompt = text.trim();
     if (!prompt || busy) return;
-    const history = messages;
+    const history = messagesRef.current; // ref: always the latest list, even from timers
     setMessages([...history, { role: 'user', content: prompt }]);
     setInput('');
     setBusy(true);
@@ -63,6 +74,18 @@ export default function Coach() {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!q || sentQ.current === q) return;
+    const t = setInterval(() => {
+      if (!loaded.current) return;
+      clearInterval(t);
+      sentQ.current = q;
+      send(String(q));
+    }, 100);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   const clear = async () => {
     if (await confirmAsync('Clear conversation?', undefined, 'Clear')) setMessages([]);

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {
@@ -18,7 +18,7 @@ import {
   Screen,
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { analyze, CYCLE_COLORS, dayMap, FLOWS, MOODS, SYMPTOMS } from '@/lib/cycle';
+import { analyze, CYCLE_COLORS, dayMap, FLOWS, MOODS, PHASE_GUIDE, SYMPTOMS } from '@/lib/cycle';
 import { addDays, diffDays, fromYMD, MONTH_NAMES, prettyDate, today, toYMD } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
@@ -122,6 +122,9 @@ export default function Period() {
           </Text>
         ) : null}
       </View>
+
+      {/* Phase guide: food + training for where she is in the cycle */}
+      {info.phase ? <PhaseGuide phase={info.phase} cycleDay={info.cycleDay} /> : null}
 
       {/* Calendar */}
       <Card>
@@ -296,6 +299,51 @@ function DayLog({
       <Field value={note} onChangeText={setNote} placeholder="Note (optional)" />
       <Btn title="Save day" onPress={save} loading={busy} variant="secondary" />
       <Text style={{ color: c.muted, fontSize: 12 }}>Symptoms help the coach spot patterns across your cycle.</Text>
+    </Card>
+  );
+}
+
+function PhaseGuide({ phase, cycleDay }: { phase: keyof typeof PHASE_GUIDE; cycleDay: number | null }) {
+  const c = useTheme();
+  const g = PHASE_GUIDE[phase];
+  const section = (icon: React.ComponentProps<typeof Ionicons>['name'], title: string, items: string[]) => (
+    <View style={{ gap: 6 }}>
+      <Row gap={6}>
+        <Ionicons name={icon} size={16} color={CYCLE_COLORS.period} />
+        <Text style={{ color: c.text, fontWeight: '800' }}>{title}</Text>
+      </Row>
+      {items.map((t) => (
+        <Row key={t} gap={8} style={{ alignItems: 'flex-start' }}>
+          <Text style={{ color: CYCLE_COLORS.period, fontWeight: '900' }}>•</Text>
+          <Text style={{ color: c.text, flex: 1, lineHeight: 20 }}>{t}</Text>
+        </Row>
+      ))}
+    </View>
+  );
+  return (
+    <Card>
+      <View>
+        <H2>{phase} phase guide</H2>
+        <Muted>{g.when}</Muted>
+      </View>
+      {section('restaurant-outline', 'Food', g.food)}
+      {section('barbell-outline', 'Training', g.training)}
+      <View style={{ backgroundColor: tint(CYCLE_COLORS.period, 0.1), borderRadius: 12, padding: 12 }}>
+        <Text style={{ color: c.text, lineHeight: 20 }}>{g.headsUp}</Text>
+      </View>
+      <Btn
+        title="Ask Kai about this phase"
+        icon="sparkles"
+        variant="secondary"
+        onPress={() =>
+          router.push({
+            pathname: '/coach',
+            params: {
+              q: `I'm on cycle day ${cycleDay ?? '?'} (${phase} phase). Based on my targets and my recent food, training and weight, what should I adjust in my eating and training this phase?`,
+            },
+          })
+        }
+      />
     </Card>
   );
 }
