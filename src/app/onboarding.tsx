@@ -115,15 +115,15 @@ export default function Onboarding() {
         <Card>
           <H2>Body & goal</H2>
           <Row gap={10}>
-            <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" placeholder="181" />
-            <Field containerStyle={{ flex: 1 }} label="Weight now (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="102" />
+            <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" />
+            <Field containerStyle={{ flex: 1 }} label="Weight now (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" />
           </Row>
           {bmi ? (
             <Muted>
               BMI {bmi} · {bmiCategory(bmi)}
             </Muted>
           ) : null}
-          <Field label="Target weight (kg)" value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="80" />
+          <Field label="Target weight (kg)" value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
           <Field label="By when" value={targetDate} onChangeText={setTargetDate} placeholder="YYYY-MM-DD" autoCorrect={false} />
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[3, 6, 9, 12].map((m) => {
