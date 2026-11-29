@@ -16,6 +16,5 @@ for (const f of ['index.html', 'manifest.json']) {
 }
 fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
-// Cloudflare Pages: serve the app for every route (refresh / deep links) with status 200
-fs.writeFileSync(path.join(dist, '_redirects'), `${base || ''}/*  ${base || ''}/index.html  200\n`);
+// Cloudflare: SPA fallback is configured in wrangler.jsonc (Workers) / automatic on Pages (no _redirects needed)
 console.log(`postexport: baseUrl="${base}", wrote 404.html and .nojekyll`);

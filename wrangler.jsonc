@@ -1,0 +1,10 @@
+// Cloudflare Workers (static assets) config — used by `npx wrangler deploy`.
+// Serves the Expo web build in ./dist; unknown routes fall back to index.html (SPA).
+{
+  "name": "kai-tracker",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
