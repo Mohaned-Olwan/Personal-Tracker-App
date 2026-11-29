@@ -25,7 +25,7 @@ import { ACTIVITY, bmiCategory, calcBmi, calcBmr, calcTdee } from '@/lib/body';
 import { isValidYMD, prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { THEME_ORDER, THEMES, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
-import { RELIGIONS, type Activity, type Gender, type Profile, type Religion } from '@/lib/types';
+import { GOAL_LABELS, RELIGIONS, type Activity, type Gender, type Profile, type Religion } from '@/lib/types';
 import { useLoader } from '@/lib/useLoader';
 
 export default function Settings() {
@@ -186,7 +186,11 @@ function TargetsSection({
         <Pill label="BMI" value={bmi ? `${bmi}` : '—'} sub={bmiCategory(bmi)} />
         <Pill label="Maintenance" value={tdee ? `${tdee}` : '—'} sub="kcal (TDEE)" />
         <Pill label="Weight" value={latestWeight ? `${latestWeight} kg` : '—'} />
-        <Pill label="Goal" value={p.target_weight_kg ? `${p.target_weight_kg} kg` : '—'} sub={p.target_date ? prettyDate(p.target_date) : ''} />
+        <Pill
+          label={p.goal_type ? GOAL_LABELS[p.goal_type] : 'Goal'}
+          value={p.target_weight_kg ? `${p.target_weight_kg} kg` : '—'}
+          sub={p.target_date ? prettyDate(p.target_date) : ''}
+        />
       </Row>
 
       {p.plan_summary ? (

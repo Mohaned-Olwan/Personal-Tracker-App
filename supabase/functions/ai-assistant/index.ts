@@ -106,6 +106,26 @@ async function fetchAll(q: () => any, pageSize = 1000): Promise<any[]> {
 // ---------------------------------------------------------------------
 const ACTIVITY_FACTOR: Record<string, number> = { low: 1.2, medium: 1.55, high: 1.725 };
 
+type GoalType = "cut" | "bulk" | "recomp" | "maintain";
+const GOAL_TYPES: GoalType[] = ["cut", "bulk", "recomp", "maintain"];
+
+/**
+ * Allowed daily-calorie band per goal (hard safety limits):
+ *  cut      : [BMI-scaled floor .. maintenance]          — a deficit, never a surplus
+ *  bulk     : [maintenance+5% .. maintenance+15%]          — lean surplus (~250–500 kcal), keeps fat gain low
+ *  recomp   : [maintenance−15% .. maintenance+5%]          — around maintenance, lift + high protein
+ *  maintain : [maintenance−5% .. maintenance+5%]
+ */
+function calorieBands(tdee: number, cutFloor: number, absMin: number): Record<GoalType, [number, number]> {
+  const R = Math.round;
+  return {
+    cut: [cutFloor, R(tdee * 0.95)],
+    bulk: [R(tdee * 1.05), R(tdee * 1.15)],
+    recomp: [Math.max(absMin, R(tdee * 0.85)), R(tdee * 1.05)],
+    maintain: [Math.max(absMin, R(tdee * 0.95)), R(tdee * 1.05)],
+  };
+}
+
 function computeMetrics(profile: any, latestWeight: number | null, today: string) {
   const h = Number(profile?.height_cm) || null;
   const w = latestWeight;
@@ -141,13 +161,21 @@ function computeMetrics(profile: any, latestWeight: number | null, today: string
     ? Math.max(min_kcal_abs, Math.round(tdee * (1 - max_deficit_pct)), Math.round(tdee - (w * 0.01 * 7700) / 7))
     : min_kcal_abs;
 
+  // Goal direction inferred from target vs current weight (Kai can override it in the conversation,
+  // e.g. the user explicitly wants a recomp or to maintain).
+  const tw = profile?.target_weight_kg != null ? Number(profile.target_weight_kg) : null;
+  const inferred_goal_type: GoalType =
+    tw == null || w == null ? (profile?.goal_type ?? "maintain") : tw < w - 2 ? "cut" : tw > w + 2 ? "bulk" : "recomp";
+
   return {
     age, sex, height_cm: h, current_weight_kg: w, bmi, bmi_category, bmr,
-    max_deficit_pct, min_calories_allowed,
+    max_deficit_pct, min_calories_allowed, inferred_goal_type,
+    calorie_bands: tdee ? calorieBands(tdee, min_calories_allowed, min_kcal_abs) : null,
     activity_level: profile?.activity_level ?? null, activity_factor: factor, tdee,
     target_weight_kg: profile?.target_weight_kg != null ? Number(profile.target_weight_kg) : null,
     target_date: profile?.target_date ?? null, weeks_to_target, required_weekly_change_kg,
     safe_weekly_loss_range_kg: w ? [r1(w * 0.005), r1(w * 0.01)] : null,
+    safe_weekly_gain_range_kg: w ? [r1(w * 0.0025), r1(w * 0.005)] : null,
   };
 }
 
@@ -165,31 +193,39 @@ function validatePlan(plan: any, m: ReturnType<typeof computeMetrics>) {
 
   if (out.calories_target == null) throw new Error("plan missing calories_target");
   const proposedKcal = out.calories_target;
-  const floor = Math.max(minKcal, m.min_calories_allowed ?? minKcal);
-  if (out.calories_target < floor) {
-    warnings.push(
-      m.tdee
-        ? `Calories raised from ${proposedKcal} to ${floor}: max safe deficit for your BMI is ${Math.round(m.max_deficit_pct * 100)}% of maintenance (${m.tdee}) or ~1% bodyweight/week.`
-        : `Calories raised to the safe minimum of ${floor}.`,
-    );
-    out.calories_target = floor;
-  }
-  if (m.tdee) {
-    const ceil = Math.round(m.tdee * 1.15);
-    if (out.calories_target > ceil) {
-      warnings.push(`Surplus capped at 15% above maintenance.`);
-      out.calories_target = ceil;
+  const goal: GoalType = GOAL_TYPES.includes(out.goal_type) ? out.goal_type : m.inferred_goal_type;
+  out.goal_type = goal;
+  const LABEL: Record<GoalType, string> = { cut: "fat loss", bulk: "a lean bulk", recomp: "a recomp", maintain: "maintenance" };
+  if (m.calorie_bands) {
+    const [lo, hi] = m.calorie_bands[goal];
+    if (out.calories_target < lo) {
+      warnings.push(
+        goal === "cut"
+          ? `Calories raised from ${proposedKcal} to ${lo}: max safe deficit for your BMI is ${Math.round(m.max_deficit_pct * 100)}% of maintenance (${m.tdee}) or ~1% bodyweight/week.`
+          : `Calories raised from ${proposedKcal} to ${lo} — the minimum for ${LABEL[goal]} (maintenance ${m.tdee}).`,
+      );
+      out.calories_target = lo;
+    } else if (out.calories_target > hi) {
+      warnings.push(
+        goal === "bulk"
+          ? `Calories lowered from ${proposedKcal} to ${hi}: a surplus above ~15% mostly adds fat, not muscle.`
+          : `Calories lowered from ${proposedKcal} to ${hi} — the maximum for ${LABEL[goal]} (maintenance ${m.tdee}).`,
+      );
+      out.calories_target = hi;
     }
+  } else if (out.calories_target < minKcal) {
+    warnings.push(`Calories raised to the safe minimum of ${minKcal}.`);
+    out.calories_target = minKcal;
   }
   // keep the written summary consistent with any adjusted number
   if (out.calories_target !== proposedKcal && typeof out.summary === "string") {
     const fmt = (x: number) => x.toLocaleString("en-US");
     out.summary = out.summary.split(fmt(proposedKcal)).join(fmt(out.calories_target)).split(String(proposedKcal)).join(String(out.calories_target));
-    if (m.tdee) out.weekly_change_kg = r1(-((m.tdee - out.calories_target) * 7) / 7700);
+    if (m.tdee) out.weekly_change_kg = r1(((out.calories_target - m.tdee) * 7) / 7700);
   }
   const refW = m.target_weight_kg ?? m.current_weight_kg;
   if (refW && out.protein_target != null) {
-    const lo = Math.round(refW * 1.6), hi = Math.round(refW * 2.4);
+    const lo = Math.round(refW * (goal === "recomp" ? 1.8 : 1.6)), hi = Math.round(refW * 2.4);
     if (out.protein_target < lo || out.protein_target > hi) {
       warnings.push(`Protein adjusted into 1.6–2.4 g/kg (${lo}–${hi} g).`);
       out.protein_target = Math.min(hi, Math.max(lo, out.protein_target));
@@ -200,7 +236,9 @@ function validatePlan(plan: any, m: ReturnType<typeof computeMetrics>) {
   if ((out.carbs_target == null || out.calories_target !== proposedKcal) && out.protein_target != null) {
     out.carbs_target = Math.max(0, Math.round((out.calories_target - out.protein_target * 4 - out.fat_target * 9) / 4));
   }
-  out.weekly_change_kg = Number.isFinite(Number(out.weekly_change_kg)) ? r1(Number(out.weekly_change_kg)) : null;
+  out.weekly_change_kg = Number.isFinite(Number(out.weekly_change_kg))
+    ? r1(Number(out.weekly_change_kg))
+    : m.tdee ? r1(((out.calories_target - m.tdee) * 7) / 7700) : null;
   out.bmi = m.bmi;
   out.bmr = m.bmr;
   out.tdee = m.tdee;
@@ -397,24 +435,34 @@ Open your first message with a short greeting as Kai, e.g. "Hey <name>, I'm Kai.
 PRE-COMPUTED METRICS (authoritative — do NOT recalculate BMI/BMR/TDEE yourself, quote these):
 ${JSON.stringify(metrics)}
 
+GOAL TYPES (pick the one that fits; inferred from their target = "${metrics.inferred_goal_type}", but follow what the user actually wants):
+- cut (fat loss): deficit. Safe pace ${metrics.safe_weekly_loss_range_kg ? metrics.safe_weekly_loss_range_kg.join("–") : "0.5–1% bodyweight"} kg/week.
+  Calories in [${metrics.calorie_bands?.cut?.join(" .. ") ?? "n/a"}] (max deficit ${Math.round(metrics.max_deficit_pct * 100)}% for this BMI, ≤ ~1% bodyweight/week).
+  Protein 1.8–2.2 g/kg of TARGET weight to keep muscle.
+- bulk (lean bulk / clean bulk): small surplus. Safe gain ${metrics.safe_weekly_gain_range_kg ? metrics.safe_weekly_gain_range_kg.join("–") : "0.25–0.5% bodyweight"} kg/week
+  (faster = mostly fat). Calories in [${metrics.calorie_bands?.bulk?.join(" .. ") ?? "n/a"}]. Protein 1.6–2.2 g/kg; carbs high around training;
+  progressive overload is non-negotiable. Warn against "dirty bulking".
+- recomp (lose fat + build muscle at roughly the same weight): calories in [${metrics.calorie_bands?.recomp?.join(" .. ") ?? "n/a"}],
+  protein 2.0–2.4 g/kg, lifting 3–5×/week, judge progress by waist & strength more than the scale. Best for beginners or returning lifters.
+- maintain: calories in [${metrics.calorie_bands?.maintain?.join(" .. ") ?? "n/a"}], protein ≥1.6 g/kg.
+Calories outside the band for the chosen goal will be clamped by the app — so stay inside it.
+Expected weekly change (kg) = (calories − TDEE) × 7 / 7700 (negative = loss). Fat ≥ 0.6 g/kg.
+
 YOUR JOB, in order, across a few short turns:
-1. Briefly reflect their numbers back (weight, BMI + category, maintenance calories = TDEE) and their stated goal & deadline.
-2. Judge the deadline. Safe fat loss is ${metrics.safe_weekly_loss_range_kg ? metrics.safe_weekly_loss_range_kg.join("–") : "0.5–1% of bodyweight"} kg/week.
-   If required_weekly_change_kg is faster than that, say so plainly and propose a realistic date or a milestone.
+1. Briefly reflect their numbers back (weight, BMI + category, maintenance = TDEE), their goal type and deadline.
+2. Judge the deadline against the safe pace for that goal. If required_weekly_change_kg is too fast (either direction),
+   say so plainly and propose a realistic date or a milestone. If the target is within ~2 kg, suggest a recomp.
 3. Ask at most 2–3 focused questions you genuinely need (training days/week, work/shift schedule & meal timing,
    foods they won't give up, appetite issues). Don't ask what the data already answers.
-4. Propose ONE plan: daily calories, protein g, carbs g, fat g, expected weekly change, and 3 concrete behaviour rules.
-   Rules: calories must be >= min_calories_allowed (${metrics.min_calories_allowed} kcal) — that is the hard safety floor
-   (max deficit ${Math.round(metrics.max_deficit_pct * 100)}% of TDEE for this BMI, and no faster than ~1% bodyweight/week).
-   Expected weekly change = (TDEE − calories) × 7 / 7700. Protein 1.8–2.2 g per kg of target bodyweight; fat ≥ 0.6 g/kg.
+4. Propose ONE plan: goal type, daily calories, protein g, carbs g, fat g, expected weekly change, and 3 concrete behaviour rules.
 5. When the user agrees (or says "set it", "ok", "yes"), FINALISE.
 
 OUTPUT FORMAT — always return ONLY a JSON object:
 {"reply": "<your message to the user, Markdown allowed>",
  "plan": null}
 When (and only when) finalising, set "plan" to:
-{"calories_target": int, "protein_target": int, "carbs_target": int, "fat_target": int,
- "weekly_change_kg": number (negative = loss), "target_weight_kg": number, "target_date": "YYYY-MM-DD",
+{"goal_type": "cut"|"bulk"|"recomp"|"maintain", "calories_target": int, "protein_target": int, "carbs_target": int, "fat_target": int,
+ "weekly_change_kg": number (negative = loss, positive = gain), "target_weight_kg": number, "target_date": "YYYY-MM-DD",
  "activity_level": "low"|"medium"|"high", "summary": "<5-8 line plan in plain words incl. the behaviour rules>"}
 ${COACH_STYLE}
 

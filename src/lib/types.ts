@@ -1,6 +1,8 @@
 export type Gender = 'male' | 'female';
 export type Religion = 'muslim' | 'christian' | 'jewish' | 'other' | 'prefer_not_to_say';
 export type Activity = 'low' | 'medium' | 'high';
+export type GoalType = 'cut' | 'bulk' | 'recomp' | 'maintain';
+export const GOAL_LABELS: Record<GoalType, string> = { cut: 'Fat loss', bulk: 'Lean bulk', recomp: 'Recomp', maintain: 'Maintain' };
 
 export const RELIGIONS: { value: Religion; label: string }[] = [
   { value: 'muslim', label: 'Muslim' },
@@ -35,6 +37,7 @@ export type Profile = {
   period_length_days: number;
   cycle_length_days: number;
   ai_include_period: boolean;
+  goal_type: GoalType | null;
 };
 
 /** A profile is "complete" once the v2 onboarding fields exist. */
@@ -75,6 +78,7 @@ export type PeriodDayLog = {
 };
 
 export type CoachPlan = {
+  goal_type: GoalType | null;
   calories_target: number;
   protein_target: number;
   carbs_target: number | null;

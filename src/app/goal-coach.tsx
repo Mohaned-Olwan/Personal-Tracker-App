@@ -19,9 +19,9 @@ import { useAuth } from '@/lib/auth';
 import { prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
-import type { CoachPlan } from '@/lib/types';
+import { GOAL_LABELS, type CoachPlan } from '@/lib/types';
 
-const QUICK = ['Sounds good, set it', 'That deadline is too slow', 'I train 4 days a week', 'I work night shifts'];
+const QUICK = ['Sounds good, set it', 'I want to lean bulk', 'Recomp instead', 'Make it more aggressive', 'I train 4 days a week', 'I work night shifts'];
 
 /**
  * Step 2 of setup (and "Update targets with coach" in Settings).
@@ -88,6 +88,7 @@ export default function GoalCoach() {
       const { error } = await supabase.from('coach_plans').insert({
         user_id: session!.user.id,
         status: 'accepted',
+        goal_type: plan.goal_type,
         start_weight_kg: metrics?.current_weight_kg ?? null,
         target_weight_kg: plan.target_weight_kg,
         target_date: plan.target_date,
@@ -113,6 +114,7 @@ export default function GoalCoach() {
         ...(plan.activity_level ? { activity_level: plan.activity_level } : {}),
         ...(plan.bmi ? { bmi: plan.bmi } : {}),
         targets_source: 'ai',
+        ...(plan.goal_type ? { goal_type: plan.goal_type } : {}),
         plan_summary: plan.summary,
         plan_updated_at: now,
       });
@@ -179,7 +181,12 @@ export default function GoalCoach() {
             <View style={{ borderWidth: 1, borderColor: c.accent, backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 12 }}>
               <Row gap={8}>
                 <Ionicons name="trophy" size={18} color={c.accent} />
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 17 }}>Your plan</Text>
+                <Text style={{ color: c.text, fontWeight: '800', fontSize: 17, flex: 1 }}>Your plan</Text>
+                {plan.goal_type ? (
+                  <View style={{ backgroundColor: c.accentSoft, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
+                    <Text style={{ color: c.accent, fontWeight: '800', fontSize: 12 }}>{GOAL_LABELS[plan.goal_type]}</Text>
+                  </View>
+                ) : null}
               </Row>
               <Row gap={8} style={{ flexWrap: 'wrap' }}>
                 <Metric label="Calories" value={`${plan.calories_target}`} sub="kcal / day" />
