@@ -4,6 +4,7 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ReminderSync } from '@/components/ReminderSync';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { THEMES, ThemeProvider, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
@@ -69,6 +70,7 @@ export default function RootLayout() {
       <ThemeProvider>
         <AuthProvider>
           <ThemeSync />
+          <ReminderSync />
           <RootStack />
         </AuthProvider>
       </ThemeProvider>

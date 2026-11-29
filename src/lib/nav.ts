@@ -20,6 +20,7 @@ export const NAV: NavSection[] = [
     items: [
       { path: '/', title: 'Today', icon: 'pulse' },
       { path: '/coach', title: 'Kai', icon: 'sparkles' },
+      { path: '/reminders', title: 'Reminders', icon: 'notifications' },
     ],
   },
   {

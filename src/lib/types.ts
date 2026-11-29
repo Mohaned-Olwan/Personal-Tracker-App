@@ -38,6 +38,14 @@ export type Profile = {
   cycle_length_days: number;
   ai_include_period: boolean;
   goal_type: GoalType | null;
+  // reminders
+  notif_prayers: boolean;
+  notif_food: boolean;
+  notif_weight: boolean;
+  food_reminder_times: string[];
+  wake_time: string;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 /** A profile is "complete" once the v2 onboarding fields exist. */

@@ -87,6 +87,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
         {title}
       </Text>
+      {pathname !== '/reminders' ? (
+        <Pressable
+          onPress={() => router.navigate('/reminders' as never)}
+          hitSlop={10}
+          accessibilityLabel="Reminders"
+          style={({ pressed }) => [styles.menuBtn, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Ionicons name="notifications-outline" size={19} color={c.text} />
+        </Pressable>
+      ) : null}
     </View>
   );
 

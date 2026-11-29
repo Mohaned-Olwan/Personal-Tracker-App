@@ -22,7 +22,7 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { ACTIVITY, bmiCategory, calcBmi, calcBmr, calcTdee } from '@/lib/body';
-import { isValidYMD, prettyDate } from '@/lib/date';
+import { isValidYMD, normalizeTime, prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { THEME_ORDER, THEMES, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
 import { GOAL_LABELS, RELIGIONS, type Activity, type Gender, type Profile, type Religion } from '@/lib/types';
@@ -59,6 +59,7 @@ export default function Settings() {
       <TargetsSection p={p} latestWeight={latestWeight} save={save} />
       <ProfileSection p={p} save={save} />
       <DaySection p={p} save={save} />
+      <RemindersSection p={p} save={save} />
 
       <Card>
         <H2>Tracking</H2>
@@ -311,6 +312,101 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
         ))}
       </Row>
       <Btn title="Save timezone" variant="secondary" disabled={tz === p.timezone} onPress={() => save({ timezone: tz.trim() })} />
+    </Card>
+  );
+}
+
+/* ---------------- Reminders ---------------- */
+function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
+  const c = useTheme();
+  const [newTime, setNewTime] = useState('');
+  const [wake, setWake] = useState(p.wake_time ?? '08:00');
+  const [locBusy, setLocBusy] = useState(false);
+  const times = [...(p.food_reminder_times ?? [])].sort();
+
+  const addTime = () => {
+    const t = normalizeTime(newTime)?.slice(0, 5);
+    if (!t) return notify('Use HH:MM (24h), e.g. 14:30');
+    if (times.includes(t)) return setNewTime('');
+    if (times.length >= 6) return notify('Up to 6 food reminders');
+    save({ food_reminder_times: [...times, t].sort() }, '');
+    setNewTime('');
+  };
+
+  const useMyLocation = async () => {
+    setLocBusy(true);
+    try {
+      const L = await import('expo-location');
+      const perm = await L.requestForegroundPermissionsAsync();
+      if (!perm.granted) return notify('Location blocked', 'Allow location for Kai, or keep Cairo as default.');
+      const pos = await L.getCurrentPositionAsync({ accuracy: L.Accuracy.Balanced });
+      await save({ latitude: Math.round(pos.coords.latitude * 1000) / 1000, longitude: Math.round(pos.coords.longitude * 1000) / 1000 }, 'Location saved for prayer times');
+    } catch (e: any) {
+      notify('Could not get location', e?.message ?? String(e));
+    } finally {
+      setLocBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <H2>Reminders</H2>
+        <Btn small title="Open" variant="ghost" icon="notifications-outline" onPress={() => router.push('/reminders' as never)} />
+      </Row>
+      {p.religion === 'muslim' ? (
+        <>
+          <ToggleRow label="Prayer times" sub="A reminder at each of the 5 prayers" value={p.notif_prayers} onChange={(v) => save({ notif_prayers: v }, '')} />
+          {p.notif_prayers ? (
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              <Muted style={{ flex: 1 }}>
+                Location: {p.latitude != null ? `${p.latitude}, ${p.longitude}` : 'Cairo (default)'}
+              </Muted>
+              <Btn small title="Use my location" variant="secondary" icon="locate-outline" loading={locBusy} onPress={useMyLocation} />
+              {p.latitude != null ? <Btn small title="Cairo" variant="ghost" onPress={() => save({ latitude: null, longitude: null }, '')} /> : null}
+            </Row>
+          ) : null}
+        </>
+      ) : null}
+      <ToggleRow label="Food check-ins" sub="Skipped if you logged a meal in the last 3 hours" value={p.notif_food} onChange={(v) => save({ notif_food: v }, '')} />
+      {p.notif_food ? (
+        <>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {times.map((t) => (
+              <Pressable
+                key={t}
+                onPress={() => save({ food_reminder_times: times.filter((x) => x !== t) }, '')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent }}
+              >
+                <Text style={{ color: c.accent, fontWeight: '800' }}>{t}</Text>
+                <Ionicons name="close" size={14} color={c.accent} />
+              </Pressable>
+            ))}
+          </Row>
+          <Row>
+            <Field containerStyle={{ flex: 1 }} value={newTime} onChangeText={setNewTime} placeholder="Add time, e.g. 01:30" autoCorrect={false} onSubmitEditing={addTime} />
+            <Btn title="Add" variant="secondary" onPress={addTime} />
+          </Row>
+        </>
+      ) : null}
+      <ToggleRow label="Morning weigh-in" sub="At your wake-up time; skipped if you already weighed in" value={p.notif_weight} onChange={(v) => save({ notif_weight: v }, '')} />
+      {p.notif_weight ? (
+        <Row>
+          <Field containerStyle={{ flex: 1 }} label="I usually wake up at" value={wake} onChangeText={setWake} placeholder="HH:MM" autoCorrect={false} />
+          <Btn
+            title="Save"
+            variant="secondary"
+            disabled={wake === p.wake_time}
+            onPress={() => {
+              const t = normalizeTime(wake)?.slice(0, 5);
+              if (!t) return notify('Use HH:MM (24h), e.g. 14:00');
+              setWake(t);
+              save({ wake_time: t });
+            }}
+            style={{ alignSelf: 'flex-end' }}
+          />
+        </Row>
+      ) : null}
     </Card>
   );
 }
