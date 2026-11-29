@@ -89,9 +89,33 @@ export type CoachPlan = {
   tdee: number | null;
 };
 
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2' | 'snack_3' | 'pre_workout' | 'post_workout';
+
+/** Display order on the Food screen. */
+export const MEAL_TYPES: { value: MealType; label: string; icon: string }[] = [
+  { value: 'breakfast', label: 'Breakfast', icon: 'sunny-outline' },
+  { value: 'snack_1', label: 'Snack 1', icon: 'cafe-outline' },
+  { value: 'lunch', label: 'Lunch', icon: 'restaurant-outline' },
+  { value: 'snack_2', label: 'Snack 2', icon: 'nutrition-outline' },
+  { value: 'pre_workout', label: 'Pre-workout', icon: 'flash-outline' },
+  { value: 'post_workout', label: 'Post-workout', icon: 'barbell-outline' },
+  { value: 'dinner', label: 'Dinner', icon: 'moon-outline' },
+  { value: 'snack_3', label: 'Snack 3', icon: 'ice-cream-outline' },
+];
+
+/** Sensible default by clock time (user can change it). */
+export function guessMealType(d = new Date()): MealType {
+  const h = d.getHours();
+  if (h >= 5 && h < 11) return 'breakfast';
+  if (h >= 11 && h < 16) return 'lunch';
+  if (h >= 18 && h < 22) return 'dinner';
+  return h >= 16 && h < 18 ? 'snack_2' : 'snack_3';
+}
+
 export type Meal = {
   id: string;
   log_date: string;
+  meal_type: MealType | null;
   meal_name: string;
   calories: number;
   protein: number;

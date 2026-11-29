@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'r
 import {
   Btn,
   Card,
+  Chip,
   confirmAsync,
   DateStepper,
   Divider,
@@ -24,11 +25,11 @@ import { today } from '@/lib/date';
 import { sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
-import type { Meal } from '@/lib/types';
+import { guessMealType, MEAL_TYPES, type Meal, type MealType } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
-type Draft = { meal_name: string; calories: string; protein: string; carb: string; fat: string };
-const blank: Draft = { meal_name: '', calories: '', protein: '', carb: '', fat: '' };
+type Draft = { meal_type: MealType; meal_name: string; calories: string; protein: string; carb: string; fat: string };
+const blank = (): Draft => ({ meal_type: guessMealType(), meal_name: '', calories: '', protein: '', carb: '', fat: '' });
 
 export default function Nutrition() {
   const c = useTheme();
@@ -57,10 +58,17 @@ export default function Nutrition() {
 
   const set = (k: keyof Draft) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
 
+  // group meals by slot, in the day's natural order; untagged (older) entries go under "Other"
+  const groups = [
+    ...MEAL_TYPES.map((t) => ({ key: t.value as string, label: t.label, icon: t.icon, items: meals.filter((m) => m.meal_type === t.value) })),
+    { key: 'other', label: 'Other', icon: 'ellipsis-horizontal', items: meals.filter((m) => !m.meal_type) },
+  ].filter((g) => g.items.length);
+
   const save = async () => {
     if (!draft.meal_name.trim()) return notify('Meal name is required');
     setSaving(true);
     const row = {
+      meal_type: draft.meal_type,
       meal_name: draft.meal_name.trim(),
       calories: num(draft.calories),
       protein: num(draft.protein),
@@ -73,7 +81,7 @@ export default function Nutrition() {
       : await supabase.from('calories').insert({ ...row, user_id: session!.user.id, ai_estimated: aiFlag });
     setSaving(false);
     if (res.error) return notify('Save failed', res.error.message);
-    setDraft(blank);
+    setDraft(blank());
     setEditingId(null);
     setAiFlag(false);
     reload();
@@ -83,6 +91,7 @@ export default function Nutrition() {
     setEditingId(m.id);
     setAiFlag(m.ai_estimated);
     setDraft({
+      meal_type: m.meal_type ?? guessMealType(),
       meal_name: m.meal_name,
       calories: String(m.calories ?? ''),
       protein: String(m.protein ?? ''),
@@ -115,22 +124,33 @@ export default function Nutrition() {
       <Card>
         <H2>Meals</H2>
         {meals.length === 0 ? <Empty text="Nothing logged for this day." icon="restaurant-outline" /> : null}
-        {meals.map((m, i) => (
-          <View key={m.id}>
-            {i > 0 ? <Divider /> : null}
-            <Row style={{ paddingVertical: 4 }}>
-              <View style={{ flex: 1 }}>
-                <Row gap={6}>
-                  <Text style={{ color: c.text, fontWeight: '700', fontSize: 15, flexShrink: 1 }}>{m.meal_name}</Text>
-                  {m.ai_estimated ? <Ionicons name="sparkles" size={12} color={c.accent} /> : null}
-                </Row>
-                <Muted>
-                  {Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}
-                </Muted>
-              </View>
-              <IconBtn name="create-outline" onPress={() => edit(m)} label="Edit" />
-              <IconBtn name="trash-outline" onPress={() => remove(m)} color={c.danger} label="Delete" />
+        {groups.map((g) => (
+          <View key={g.key} style={{ gap: 4 }}>
+            <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+              <Row gap={6}>
+                <Ionicons name={g.icon as never} size={15} color={c.accent} />
+                <Text style={{ color: c.accent, fontWeight: '800', fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6 }}>{g.label}</Text>
+              </Row>
+              <Muted>
+                {Math.round(sum(g.items, (m) => m.calories))} kcal · P {Math.round(sum(g.items, (m) => m.protein))}
+              </Muted>
             </Row>
+            {g.items.map((m) => (
+              <Row key={m.id} style={{ paddingVertical: 4 }}>
+                <View style={{ flex: 1 }}>
+                  <Row gap={6}>
+                    <Text style={{ color: c.text, fontWeight: '700', fontSize: 15, flexShrink: 1 }}>{m.meal_name}</Text>
+                    {m.ai_estimated ? <Ionicons name="sparkles" size={12} color={c.accent} /> : null}
+                  </Row>
+                  <Muted>
+                    {Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}
+                  </Muted>
+                </View>
+                <IconBtn name="create-outline" onPress={() => edit(m)} label="Edit" />
+                <IconBtn name="trash-outline" onPress={() => remove(m)} color={c.danger} label="Delete" />
+              </Row>
+            ))}
+            <Divider />
           </View>
         ))}
       </Card>
@@ -146,7 +166,7 @@ export default function Nutrition() {
               variant="secondary"
               onPress={() => {
                 setEditingId(null);
-                setDraft(blank);
+                setDraft(blank());
                 setAiFlag(false);
               }}
             />
@@ -171,6 +191,11 @@ export default function Nutrition() {
 function MealFields({ draft, set }: { draft: Draft; set: (k: keyof Draft) => (v: string) => void }) {
   return (
     <View style={{ gap: 10 }}>
+      <Row gap={6} style={{ flexWrap: 'wrap' }}>
+        {MEAL_TYPES.map((t) => (
+          <Chip key={t.value} label={t.label} icon={t.icon as never} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
+        ))}
+      </Row>
       <Field label="Meal" value={draft.meal_name} onChangeText={set('meal_name')} placeholder="Chicken shawarma plate" />
       <Row gap={10}>
         <Field containerStyle={{ flex: 1 }} label="Kcal" value={draft.calories} onChangeText={set('calories')} keyboardType="decimal-pad" placeholder="0" />
@@ -216,6 +241,7 @@ function AiModal({
     try {
       const e = await estimateMacros(prompt.trim(), date);
       setDraft({
+        meal_type: draft?.meal_type ?? guessMealType(),
         meal_name: e.meal_name ?? prompt.slice(0, 40),
         calories: String(Math.round(e.calories ?? 0)),
         protein: String(Math.round(e.protein ?? 0)),
@@ -236,6 +262,7 @@ function AiModal({
     const { error } = await supabase.from('calories').insert({
       user_id: userId,
       log_date: date,
+      meal_type: draft.meal_type,
       meal_name: draft.meal_name.trim() || 'Meal',
       calories: num(draft.calories),
       protein: num(draft.protein),

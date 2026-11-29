@@ -131,8 +131,19 @@ function computeMetrics(profile: any, latestWeight: number | null, today: string
   const bmi_category =
     bmi == null ? null : bmi < 18.5 ? "underweight" : bmi < 25 ? "normal" : bmi < 30 ? "overweight" : "obese";
 
+  // Safe calorie floor (also enforced in validatePlan):
+  //  - max deficit scales with BMI: 25% (<25), 30% (25-30), 35% (>=30) — more stored fat tolerates a bigger deficit
+  //  - and never faster than ~1% of bodyweight per week (1 kg fat ~ 7700 kcal)
+  //  - and never below 1500 (men) / 1200 (women)
+  const max_deficit_pct = bmi == null ? 0.25 : bmi >= 30 ? 0.35 : bmi >= 25 ? 0.3 : 0.25;
+  const min_kcal_abs = sex === "female" ? 1200 : 1500;
+  const min_calories_allowed = tdee && w
+    ? Math.max(min_kcal_abs, Math.round(tdee * (1 - max_deficit_pct)), Math.round(tdee - (w * 0.01 * 7700) / 7))
+    : min_kcal_abs;
+
   return {
     age, sex, height_cm: h, current_weight_kg: w, bmi, bmi_category, bmr,
+    max_deficit_pct, min_calories_allowed,
     activity_level: profile?.activity_level ?? null, activity_factor: factor, tdee,
     target_weight_kg: profile?.target_weight_kg != null ? Number(profile.target_weight_kg) : null,
     target_date: profile?.target_date ?? null, weeks_to_target, required_weekly_change_kg,
@@ -153,21 +164,28 @@ function validatePlan(plan: any, m: ReturnType<typeof computeMetrics>) {
   out.fat_target = n(out.fat_target);
 
   if (out.calories_target == null) throw new Error("plan missing calories_target");
-  if (out.calories_target < minKcal) {
-    warnings.push(`Calories raised to the safe minimum of ${minKcal}.`);
-    out.calories_target = minKcal;
+  const proposedKcal = out.calories_target;
+  const floor = Math.max(minKcal, m.min_calories_allowed ?? minKcal);
+  if (out.calories_target < floor) {
+    warnings.push(
+      m.tdee
+        ? `Calories raised from ${proposedKcal} to ${floor}: max safe deficit for your BMI is ${Math.round(m.max_deficit_pct * 100)}% of maintenance (${m.tdee}) or ~1% bodyweight/week.`
+        : `Calories raised to the safe minimum of ${floor}.`,
+    );
+    out.calories_target = floor;
   }
   if (m.tdee) {
-    const floor = Math.round(m.tdee * 0.75);
     const ceil = Math.round(m.tdee * 1.15);
-    if (out.calories_target < floor) {
-      warnings.push(`Deficit capped at 25% of maintenance (${m.tdee} kcal).`);
-      out.calories_target = Math.max(floor, minKcal);
-    }
     if (out.calories_target > ceil) {
       warnings.push(`Surplus capped at 15% above maintenance.`);
       out.calories_target = ceil;
     }
+  }
+  // keep the written summary consistent with any adjusted number
+  if (out.calories_target !== proposedKcal && typeof out.summary === "string") {
+    const fmt = (x: number) => x.toLocaleString("en-US");
+    out.summary = out.summary.split(fmt(proposedKcal)).join(fmt(out.calories_target)).split(String(proposedKcal)).join(String(out.calories_target));
+    if (m.tdee) out.weekly_change_kg = r1(-((m.tdee - out.calories_target) * 7) / 7700);
   }
   const refW = m.target_weight_kg ?? m.current_weight_kg;
   if (refW && out.protein_target != null) {
@@ -179,7 +197,7 @@ function validatePlan(plan: any, m: ReturnType<typeof computeMetrics>) {
   }
   // fill macros if missing: fat 25% kcal, carbs = remainder
   if (out.fat_target == null) out.fat_target = Math.round((out.calories_target * 0.25) / 9);
-  if (out.carbs_target == null && out.protein_target != null) {
+  if ((out.carbs_target == null || out.calories_target !== proposedKcal) && out.protein_target != null) {
     out.carbs_target = Math.max(0, Math.round((out.calories_target - out.protein_target * 4 - out.fat_target * 9) / 4));
   }
   out.weekly_change_kg = Number.isFinite(Number(out.weekly_change_kg)) ? r1(Number(out.weekly_change_kg)) : null;
@@ -206,7 +224,7 @@ async function buildContext(sb: SupabaseClient) {
 
   const [calories, prayers, training, sleep, habitLogs, stopLogs, finance, body, periodDays, periodCycles] =
     await Promise.all([
-      fetchAll(gte("calories", "log_date,meal_name,calories,protein,carb,fat")),
+      fetchAll(gte("calories", "log_date,meal_type,meal_name,calories,protein,carb,fat")),
       isMuslim ? fetchAll(gte("prayers", "log_date,fajr,duhr,asr,maghreb,ishaa")) : Promise.resolve([]),
       fetchAll(gte("training", "log_date,exercise_name,weight,reps")),
       fetchAll(gte("sleep", "log_date,sleep_start_time,sleep_hours")),
@@ -377,7 +395,9 @@ YOUR JOB, in order, across a few short turns:
 3. Ask at most 2–3 focused questions you genuinely need (training days/week, work/shift schedule & meal timing,
    foods they won't give up, appetite issues). Don't ask what the data already answers.
 4. Propose ONE plan: daily calories, protein g, carbs g, fat g, expected weekly change, and 3 concrete behaviour rules.
-   Rules of thumb: deficit 15–25% below TDEE for fat loss; protein 1.8–2.2 g per kg of target bodyweight; fat ≥ 0.6 g/kg.
+   Rules: calories must be >= min_calories_allowed (${metrics.min_calories_allowed} kcal) — that is the hard safety floor
+   (max deficit ${Math.round(metrics.max_deficit_pct * 100)}% of TDEE for this BMI, and no faster than ~1% bodyweight/week).
+   Expected weekly change = (TDEE − calories) × 7 / 7700. Protein 1.8–2.2 g per kg of target bodyweight; fat ≥ 0.6 g/kg.
 5. When the user agrees (or says "set it", "ok", "yes"), FINALISE.
 
 OUTPUT FORMAT — always return ONLY a JSON object:
