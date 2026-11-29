@@ -28,7 +28,8 @@ const CHIPS = [
 
 export default function Coach() {
   const c = useTheme();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  const firstName = profile?.name?.split(' ')[0];
   const key = `coach-history:${session!.user.id}`;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -82,11 +83,11 @@ export default function Coach() {
           <View style={{ gap: 12, paddingTop: 8 }}>
             <Row gap={10}>
               <Ionicons name="sparkles" size={20} color={c.accent} />
-              <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Your coach sees your data</Text>
+              <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Hey{firstName ? ` ${firstName}` : ''}, I'm Kai.</Text>
             </Row>
             <Muted>
-              Profile, tasks, notes, and the last 14 days of food, prayers, training, sleep, habits and finance are
-              loaded server-side. Ask anything.
+              Let's tackle your tasks, habits and fitness goals today. I can see your last 90 days of food, training,
+              sleep, habits, tasks and money, so ask me anything or tap a prompt below.
             </Muted>
           </View>
         ) : (
@@ -115,7 +116,7 @@ export default function Coach() {
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Ask your coach…"
+            placeholder="Message Kai…"
             placeholderTextColor={c.muted}
             multiline
             onKeyPress={(e: any) => {

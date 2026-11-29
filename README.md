@@ -1,11 +1,11 @@
-# Personal Tracker
+# Kai: The Personal Tracker
 
 Cross-platform personal tracker: **Android APK** + **Web / iPhone PWA**, built with Expo (SDK 58, Expo Router) on an existing Supabase backend.
 
 Nutrition (with AI macro estimates) · Prayers · Training & PRs · Sleep · Habits to build / stop · Tasks · Finance · Notes · AI Coach · Dashboard with 7-day trends.
 
 - **Web:** `https://mohaned-olwan.github.io/Personal-Tracker-App/`
-- **Android APK (always latest):** https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/PersonalTracker.apk
+- **Android APK (always latest):** https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/Kai.apk
   Built automatically by `.github/workflows/build-apk.yml` on every push to `main` (≈25 min). EAS / local builds below are optional.
 
 ---

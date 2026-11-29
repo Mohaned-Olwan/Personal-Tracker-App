@@ -2,7 +2,7 @@ name: Build Android APK
 
 # Builds a sideloadable APK on GitHub's runners (no Expo account needed)
 # and publishes it to the "apk-latest" release so the download link never changes:
-# https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/PersonalTracker.apk
+# https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/latest/download/Kai.apk
 
 on:
   workflow_dispatch:
@@ -58,20 +58,21 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk out/PersonalTracker.apk
+          cp android/app/build/outputs/apk/release/app-release.apk out/Kai.apk
+          cp out/Kai.apk out/PersonalTracker.apk   # keeps the old download link working
           ls -lh out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PersonalTracker-apk
-          path: out/PersonalTracker.apk
+          name: Kai-apk
+          path: out/Kai.apk
 
       - name: Publish to release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest out/PersonalTracker.apk \
-            --title "Personal Tracker APK (build ${{ github.run_number }})" \
-            --notes "Built from ${{ github.sha }}. Install: download PersonalTracker.apk on your Android phone, allow 'Install unknown apps', open it." \
+          gh release create apk-latest out/Kai.apk out/PersonalTracker.apk \
+            --title "Kai: The Personal Tracker (build ${{ github.run_number }})" \
+            --notes "Built from ${{ github.sha }}. Install: download Kai.apk on your Android phone, allow 'Install unknown apps', open it." \
             --latest

@@ -83,7 +83,7 @@ export default function Onboarding() {
         <View style={{ gap: 6 }}>
           <Muted>Step 1 of 2 · About you</Muted>
           <H1>{p ? "Let's finish your profile" : "Let's set your baseline"}</H1>
-          <Muted>Next, your AI coach uses this to build a realistic plan and set your calorie & protein targets.</Muted>
+          <Muted>Next, Kai uses this to build a realistic plan and set your calorie & protein targets.</Muted>
         </View>
 
         <Card>
@@ -131,7 +131,7 @@ export default function Onboarding() {
               return <Chip key={m} label={`${m} months`} active={targetDate === d} onPress={() => setTargetDate(d)} />;
             })}
           </Row>
-          <Muted>Don't worry if it's ambitious — the coach will tell you if the deadline is realistic.</Muted>
+          <Muted>Don't worry if it's ambitious — Kai will tell you if the deadline is realistic.</Muted>
         </Card>
 
         <Card>
@@ -159,7 +159,7 @@ export default function Onboarding() {
         </Card>
 
         {err ? <Text style={{ color: c.danger, fontWeight: '700' }}>{err}</Text> : null}
-        <Btn title="Continue to your AI coach" icon="sparkles" onPress={submit} loading={busy} />
+        <Btn title="Continue to Kai" icon="sparkles" onPress={submit} loading={busy} />
       </Screen>
     </SafeAreaView>
   );

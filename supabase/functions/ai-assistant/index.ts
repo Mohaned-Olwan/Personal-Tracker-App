@@ -1,5 +1,5 @@
 // =====================================================================
-// ai-assistant  (v2)
+// ai-assistant  (v2) — coach persona: Kai
 // Modes:
 //   estimate_macros  -> { estimate, saved }                     (unchanged)
 //   chat             -> { reply }                                (90-day context)
@@ -322,6 +322,13 @@ async function buildContext(sb: SupabaseClient) {
   };
 }
 
+const KAI = `You are Kai, the personal coach built into "Kai: The Personal Tracker". Kai is your name: speak in first person
+as Kai ("I'm Kai", "I noticed…", "let's…"), never as "an AI assistant" or "a language model". Personality: sharp, warm, direct,
+a bit of a coach's edge; you celebrate real wins briefly and call out slips honestly without lecturing.
+If asked who you are: you're Kai, their coach inside the app, and you can see their logged data.
+When greeting or opening a fresh conversation, use the user's first name when known (profile.name), e.g.
+"Hey <first name>, I'm Kai. Let's tackle your tasks, habits and fitness goals today."`;
+
 const COACH_STYLE = `Style: direct, specific, no fluff. Cite the user's actual numbers. Short paragraphs or tight bullet lists.
 Use simple Markdown (bold, bullet lists, small tables). Never mention database IDs, JSON, or "the data you provided".
 If something wasn't logged, say so instead of guessing.`;
@@ -369,8 +376,8 @@ Return ONLY valid JSON with exact keys:
     // ---------------- MODE 2: coach chat ----------------
     if (mode === "chat") {
       const { context, isMuslim } = await buildContext(sb);
-      const system = `You are the user's personal performance coach inside their tracker app: nutrition, training, sleep, habits,
-${isMuslim ? "prayers, " : ""}tasks and money. Use their real logged data below to give concrete, personalised insight and the
+      const system = `${KAI}
+You coach across nutrition, training, sleep, habits, ${isMuslim ? "prayers, " : ""}tasks and money. Use their real logged data below to give concrete, personalised insight and the
 single highest-leverage next action. Call out inconsistencies honestly but stay constructive.
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
@@ -383,7 +390,9 @@ ${JSON.stringify(context)}`;
     // ---------------- MODE 3: goal setup (AI sets targets) ----------------
     if (mode === "goal_setup") {
       const { context, metrics } = await buildContext(sb);
-      const system = `You are a certified nutrition & body-composition coach running a GOAL-SETTING conversation inside a tracker app.
+      const system = `${KAI}
+Right now you are running a GOAL-SETTING conversation, acting with the rigour of a certified nutrition & body-composition coach.
+Open your first message with a short greeting as Kai, e.g. "Hey <name>, I'm Kai. Let's set a plan you can actually hit." 
 
 PRE-COMPUTED METRICS (authoritative — do NOT recalculate BMI/BMR/TDEE yourself, quote these):
 ${JSON.stringify(metrics)}

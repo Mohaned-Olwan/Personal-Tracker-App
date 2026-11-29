@@ -184,10 +184,10 @@ function SidebarContent({
     <View style={{ flex: 1, paddingTop: insetsTop + 14 }}>
       <View style={styles.brand}>
         <View style={[styles.brandMark, { backgroundColor: c.accent }]}>
-          <Ionicons name="checkmark" size={18} color={c.accentText} />
+          <Text style={{ color: c.accentText, fontWeight: '900', fontSize: 18 }}>K</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>Personal Tracker</Text>
+          <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>Kai</Text>
           <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
             {profile?.name ?? ''}
           </Text>

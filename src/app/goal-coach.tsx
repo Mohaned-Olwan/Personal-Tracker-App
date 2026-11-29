@@ -137,7 +137,7 @@ export default function GoalCoach() {
         <Row style={{ paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             {firstRun ? <Muted>Step 2 of 2 · Your plan</Muted> : null}
-            <Text style={{ color: c.text, fontSize: 22, fontWeight: '800' }}>Goal coach</Text>
+            <Text style={{ color: c.text, fontSize: 22, fontWeight: '800' }}>Kai · Goal setup</Text>
           </View>
           {firstRun ? (
             <Pressable onPress={skip} hitSlop={10}>
@@ -171,7 +171,7 @@ export default function GoalCoach() {
           {busy ? (
             <Row gap={8} style={{ paddingVertical: 6 }}>
               <ActivityIndicator color={c.accent} />
-              <Muted>{messages.length ? 'Thinking…' : 'Reading your numbers…'}</Muted>
+              <Muted>{messages.length ? 'Kai is thinking…' : 'Kai is reading your numbers…'}</Muted>
             </Row>
           ) : null}
 
@@ -214,7 +214,7 @@ export default function GoalCoach() {
             <TextInput
               value={input}
               onChangeText={setInput}
-              placeholder="Reply to your coach…"
+              placeholder="Reply to Kai…"
               placeholderTextColor={c.muted}
               multiline
               onKeyPress={(e: any) => {

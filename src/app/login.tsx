@@ -10,7 +10,7 @@ const FEATURES: { icon: React.ComponentProps<typeof Ionicons>['name']; text: str
   { icon: 'nutrition-outline', text: 'Calories & protein with AI meal estimates' },
   { icon: 'moon-outline', text: 'Prayers, sleep and training in one log' },
   { icon: 'flame-outline', text: 'Habits to build, habits to kill — with streaks' },
-  { icon: 'chatbubble-ellipses-outline', text: 'An AI coach that reads your actual data' },
+  { icon: 'chatbubble-ellipses-outline', text: 'Kai, your AI coach, reads your actual data' },
 ];
 
 export default function Login() {
@@ -33,7 +33,8 @@ export default function Login() {
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
       <View style={styles.inner}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} />
-        <Text style={[styles.title, { color: c.text }]}>Personal Tracker</Text>
+        <Text style={[styles.title, { color: c.text }]}>Kai</Text>
+        <Text style={{ color: c.accent, fontWeight: '800', letterSpacing: 2, fontSize: 12, marginTop: 2 }}>THE PERSONAL TRACKER</Text>
         <Text style={[styles.sub, { color: c.muted }]}>
           Track it daily. Measure it honestly. Fix what the numbers show.
         </Text>

@@ -177,7 +177,7 @@ function TargetsSection({
         <H2>Targets</H2>
         <View style={{ backgroundColor: p.targets_source === 'ai' ? c.accentSoft : c.cardAlt, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
           <Text style={{ color: p.targets_source === 'ai' ? c.accent : c.muted, fontWeight: '800', fontSize: 12 }}>
-            {p.targets_source === 'ai' ? 'Set by AI coach' : 'Manual'}
+            {p.targets_source === 'ai' ? 'Set by Kai' : 'Manual'}
           </Text>
         </View>
       </Row>
@@ -196,14 +196,14 @@ function TargetsSection({
         </View>
       ) : null}
 
-      <Btn title="Update targets with coach" icon="sparkles" onPress={() => router.push('/goal-coach')} />
+      <Btn title="Update targets with Kai" icon="sparkles" onPress={() => router.push('/goal-coach')} />
 
       <Pressable onPress={() => setOverride(!override)}>
         <Row gap={10}>
           <Check checked={override} onPress={() => setOverride(!override)} />
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontWeight: '700' }}>Override targets manually</Text>
-            <Muted>Use your own numbers instead of the coach's</Muted>
+            <Muted>Use your own numbers instead of Kai's</Muted>
           </View>
         </Row>
       </Pressable>

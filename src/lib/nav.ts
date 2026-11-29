@@ -19,7 +19,7 @@ export const NAV: NavSection[] = [
     label: 'Overview',
     items: [
       { path: '/', title: 'Today', icon: 'pulse' },
-      { path: '/coach', title: 'AI Coach', icon: 'sparkles' },
+      { path: '/coach', title: 'Kai', icon: 'sparkles' },
     ],
   },
   {

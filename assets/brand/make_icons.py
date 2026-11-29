@@ -19,24 +19,22 @@ def mark(scale=1.0, mono=False):
         stroke = '#FFFFFF' if mono else 'url(#ring)'
         if mono: op=1.0
         segs.append(f'<path d="{arc(512,512,r,a0,a1)}" fill="none" stroke="{stroke}" stroke-width="{sw}" stroke-linecap="round" opacity="{op}"/>')
-    chk_col = '#FFFFFF' if mono else '#F2FFF9'
-    check=(f'<path d="M386,520 L476,608 L644,420" fill="none" stroke="{chk_col}" stroke-width="84" '
-           'stroke-linecap="round" stroke-linejoin="round"/>')
-    # small arrow tip on the rising stroke
-    tip=(f'<path d="M598,402 L668,394 L660,464" fill="none" stroke="{chk_col}" stroke-width="44" '
-         'stroke-linecap="round" stroke-linejoin="round"/>')
+    chk_col = '#FFFFFF' if mono else '#FFFFFF'
+    check=(f'<g fill="none" stroke="{chk_col}" stroke-width="80" stroke-linecap="round" stroke-linejoin="round">'
+           '<path d="M428,372 L428,652"/>'
+           '<path d="M612,372 L452,516 L620,652"/></g>')
     t=f'translate({512-512*scale:.1f},{512-512*scale:.1f}) scale({scale})'
     return f'<g transform="{t}">' + ''.join(segs) + check + '</g>'
 
 DEFS='''<defs>
 <radialGradient id="bg" cx="38%" cy="30%" r="85%">
- <stop offset="0" stop-color="#16242B"/><stop offset="0.55" stop-color="#0D141A"/><stop offset="1" stop-color="#080B0F"/>
+ <stop offset="0" stop-color="#1C1A12"/><stop offset="0.55" stop-color="#0E0D0A"/><stop offset="1" stop-color="#050505"/>
 </radialGradient>
 <linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="200" y1="860" x2="830" y2="170">
- <stop offset="0" stop-color="#11B88A"/><stop offset="0.55" stop-color="#2DD4A3"/><stop offset="1" stop-color="#8BF5D2"/>
+ <stop offset="0" stop-color="#F5A700"/><stop offset="0.55" stop-color="#FFD60A"/><stop offset="1" stop-color="#FFE97A"/>
 </linearGradient>
 <radialGradient id="glow" cx="50%" cy="50%" r="50%">
- <stop offset="0" stop-color="#2DD4A3" stop-opacity="0.22"/><stop offset="1" stop-color="#2DD4A3" stop-opacity="0"/>
+ <stop offset="0" stop-color="#FFD60A" stop-opacity="0.16"/><stop offset="1" stop-color="#FFD60A" stop-opacity="0"/>
 </radialGradient>
 </defs>'''
 BG='<rect width="1024" height="1024" fill="url(#bg)"/><circle cx="512" cy="512" r="430" fill="url(#glow)"/>'
