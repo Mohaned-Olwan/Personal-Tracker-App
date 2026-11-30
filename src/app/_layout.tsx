@@ -2,12 +2,13 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } fro
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Backdrop, ToastHost } from '@/components/motion';
 import { ReminderSync } from '@/components/ReminderSync';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { baseUrl } from '@/lib/reminders';
 import { THEMES, ThemeProvider, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
 
 /** When the profile loads, adopt the theme saved on it (once per sign-in). */
@@ -74,7 +75,17 @@ function RootStack() {
   );
 }
 
+/** Web: register the service worker early so the app can open offline. */
+function useServiceWorker() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const base = baseUrl();
+    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {});
+  }, []);
+}
+
 export default function RootLayout() {
+  useServiceWorker();
   return (
     <SafeAreaProvider>
       <ThemeProvider>

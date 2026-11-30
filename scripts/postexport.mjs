@@ -33,6 +33,26 @@ if (fs.existsSync(nmDir)) {
   console.log(`postexport: moved assets/node_modules -> assets/nm (${n} files rewritten)`);
 }
 
+// Offline: give the service worker the list of every app file so it can save them all on first visit
+// (otherwise screens you never opened while online wouldn't open offline). The version changes with
+// every build, so old copies are replaced.
+{
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const files = walk(dist)
+    .map((f) => path.relative(dist, f).split(path.sep).join('/'))
+    .filter((f) => /^(_expo\/static\/|assets\/|icons\/)/.test(f) || f === 'manifest.json' || f === 'favicon.ico');
+  const version = Date.now().toString(36);
+  const swPath = path.join(dist, 'sw.js');
+  if (fs.existsSync(swPath)) {
+    const sw = fs
+      .readFileSync(swPath, 'utf8')
+      .replace("const PRECACHE = [];", `const PRECACHE = ${JSON.stringify(files)};`)
+      .replace("const SHELL = 'kai-shell-v1';", `const SHELL = 'kai-shell-${version}';`);
+    fs.writeFileSync(swPath, sw);
+    console.log(`postexport: service worker precaches ${files.length} files (version ${version})`);
+  }
+}
+
 fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');
 // Cloudflare: SPA fallback is configured in wrangler.jsonc (Workers) / automatic on Pages (no _redirects needed)

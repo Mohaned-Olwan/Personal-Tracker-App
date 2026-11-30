@@ -16,6 +16,7 @@ import { Chip, confirmAsync, IconBtn, Muted, Row } from '@/components/ui';
 import { awaitingRetry, clearCoach, isCoachLoaded, sendToKai, setViewingCoach, useCoach } from '@/lib/coachStore';
 import { useAuth } from '@/lib/auth';
 import { useKeyboardHeight } from '@/lib/keyboard';
+import { isOnline, useNetStatus } from '@/lib/offline';
 import { useTheme, screenBg } from '@/lib/theme';
 
 const CHIPS = [
@@ -38,6 +39,7 @@ export default function Coach() {
   const busy = chat.busy;
   const [input, setInput] = useState('');
   const kb = useKeyboardHeight();
+  useNetStatus(); // re-render when the connection changes
   // A screen (e.g. the cycle guide) can open Kai with a ready question: /coach?q=...
   const { q } = useLocalSearchParams<{ q?: string }>();
   const sentQ = useRef<string | null>(null);
@@ -110,7 +112,7 @@ export default function Coach() {
         ))}
         {awaitingRetry(chat) ? (
           <Row gap={8} style={{ paddingVertical: 8 }}>
-            <Muted style={{ flex: 1 }}>No answer came back (the app was closed while Kai was thinking)</Muted>
+            <Muted style={{ flex: 1 }}>{isOnline() ? 'No answer came back (the app was closed while Kai was thinking)' : "Waiting for internet. Kai will answer when you're back online"}</Muted>
             <Chip label="Ask again" icon="refresh" onPress={() => sendToKai(messages[messages.length - 1].content, { retry: true })} />
           </Row>
         ) : null}

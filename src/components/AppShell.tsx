@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { useCoachUnread } from '@/lib/coachStore';
+import { useNetStatus } from '@/lib/offline';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
 import { screenBg, solid, useTheme } from '@/lib/theme';
 
@@ -73,6 +74,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const title = titleFor(pathname);
+  const net = useNetStatus();
+  const banner = !net.online ? (
+    <View style={[styles.banner, { backgroundColor: c.cardAlt, borderColor: c.border }]}>
+      <Ionicons name="cloud-offline-outline" size={16} color={c.warn} />
+      <Text style={{ color: c.text, fontSize: 13, flex: 1 }}>
+        No internet connection
+        <Text style={{ color: c.muted }}>
+          {' · '}
+          {net.pending ? `${net.pending} change${net.pending > 1 ? 's' : ''} saved on this device, will sync when you're back online` : "you can keep logging, it'll sync later"}
+        </Text>
+      </Text>
+    </View>
+  ) : net.pending ? (
+    <View style={[styles.banner, { backgroundColor: c.cardAlt, borderColor: c.border }]}>
+      <Ionicons name="sync-outline" size={16} color={c.muted} />
+      <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>
+        Syncing {net.pending} change{net.pending > 1 ? 's' : ''}
+      </Text>
+    </View>
+  ) : null;
 
   const topBar = (
     <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: screenBg(c) }]}>
@@ -110,6 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </View>
         <View style={{ flex: 1 }}>
           {topBar}
+          {banner}
           <PageTransition id={pathname}>{children}</PageTransition>
         </View>
       </View>
@@ -127,6 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         style={{ flex: 1, transform: [{ translateX: contentShift }, { scale: contentScale }] }}
       >
         {topBar}
+        {banner}
         <PageTransition id={pathname}>{children}</PageTransition>
       </Animated.View>
 
@@ -254,6 +277,7 @@ function MenuGlyph({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
   menuBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 22, fontWeight: '500', flex: 1 },

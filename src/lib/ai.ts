@@ -1,4 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
+import { isOnline } from './offline';
 import { supabase } from './supabase';
 
 export type MacroEstimate = {
@@ -14,6 +15,7 @@ export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
 async function invoke<T>(body: Record<string, unknown>): Promise<T> {
   // supabase.functions.invoke attaches the logged-in user's JWT automatically.
+  if (!isOnline()) throw new Error("You're offline. AI needs an internet connection");
   const { data, error } = await supabase.functions.invoke('ai-assistant', { body });
   if (error) {
     let msg = error.message;

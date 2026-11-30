@@ -8,6 +8,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { toast } from '@/components/motion';
 import { coachChat, type ChatMessage } from './ai';
+import { isOnline, onBackOnline } from './offline';
 import { baseUrl } from './reminders';
 
 type State = { uid: string | null; messages: ChatMessage[]; busy: boolean; loaded: boolean; unread: boolean };
@@ -55,6 +56,13 @@ export async function sendToKai(text: string, opts?: { retry?: boolean }) {
   const uid = state.uid;
   // On retry the question is already in the list; send it again without duplicating it.
   const history = opts?.retry ? state.messages.slice(0, -1) : state.messages;
+  if (!isOnline()) {
+    // keep the question; it's asked automatically when the internet is back
+    set({ messages: [...history, { role: 'user', content: prompt }] });
+    persist();
+    toast("You're offline. I'll ask Kai when you're back online", { icon: 'cloud-offline-outline' as never, tone: 'bad' });
+    return;
+  }
   set({ messages: [...history, { role: 'user', content: prompt }], busy: true });
   persist();
   let reply: string;
@@ -135,3 +143,8 @@ export function useCoachUnread(): boolean {
     () => state.unread,
   );
 }
+
+// Back online with an unanswered question: ask it now.
+onBackOnline(() => {
+  if (awaitingRetry(state)) sendToKai(state.messages[state.messages.length - 1].content, { retry: true });
+});

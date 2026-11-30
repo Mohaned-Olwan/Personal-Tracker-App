@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+import { offlineFetch, setProbe, setTokenProvider } from './offline';
 
 // Public values only. The publishable (anon) key is designed to ship in clients;
 // Row-Level Security on every table is what protects the data.
@@ -14,6 +15,8 @@ const webStorage: SupportedStorage | undefined =
   isWeb && typeof window !== 'undefined' ? window.localStorage : undefined;
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  // Offline mode: saved copies of reads + a queue for writes (see lib/offline.ts)
+  global: { fetch: offlineFetch },
   auth: {
     storage: isWeb ? webStorage : AsyncStorage,
     autoRefreshToken: true,
@@ -32,3 +35,7 @@ if (!isWeb) {
     else supabase.auth.stopAutoRefresh();
   });
 }
+
+// When old offline changes are sent, use a fresh sign-in token (it may have expired while offline).
+setTokenProvider(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
+setProbe(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

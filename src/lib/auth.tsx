@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
@@ -60,6 +61,17 @@ export async function completeAuthFromUrl(url: string): Promise<void> {
   }
 }
 
+const AUTH_KEY = 'sb-tlymtmoujpagwymfvuiy-auth-token';
+async function storedSession(): Promise<Session | null> {
+  try {
+    const raw = Platform.OS === 'web' ? window.localStorage.getItem(AUTH_KEY) : await AsyncStorage.getItem(AUTH_KEY);
+    const j = raw ? JSON.parse(raw) : null;
+    return j?.user?.id ? (j as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfileState] = useState<Profile | null>(null);
@@ -88,13 +100,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error }) => {
       if (!mounted) return;
-      setSession(data.session);
-      lastUser.current = data.session?.user.id ?? null;
-      loadProfile(data.session);
+      let s = data.session;
+      // Offline with an expired token, supabase can't refresh it and returns no session.
+      // Keep the saved one so the app still opens; it refreshes once you're back online.
+      if (!s && error) s = await storedSession();
+      setSession(s);
+      lastUser.current = s?.user.id ?? null;
+      loadProfile(s);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      // A missing session that isn't a real sign-out (e.g. offline, token can't refresh) is ignored;
+      // getSession() above decides the starting state.
+      if (!s && event !== 'SIGNED_OUT') return;
       setSession(s);
       const uid = s?.user.id ?? null;
       // Only reload the profile when the user actually changes (not on token refresh).
