@@ -9,18 +9,19 @@ import { solid, useTheme } from '@/lib/theme';
 import { EASE, tap } from './motion';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type Stop = { path: string; module?: ModuleKey; icon: IconName; title: string; body: string };
+type Stop = { path: string; module?: ModuleKey; icon: IconName; title: string; body: string; spot?: 'menu' | 'bell' };
 
 /** The tour: one stop per tab the user switched on. It opens each tab as it goes. */
 const STOPS: Stop[] = [
   { path: '/', icon: 'home', title: 'Today', body: 'Your day at a glance. The ring is your day score, the quick buttons log water or a meal in one tap, and every card opens its tab.' },
-  { path: '/', icon: 'menu', title: 'Getting around', body: 'Everything lives in the menu at the top left. The bell at the top right opens your notifications.' },
+  { path: '/', icon: 'menu', title: 'Open the menu', body: 'Tap the highlighted button at the top left to reach every tab.', spot: 'menu' },
+  { path: '/', module: 'notifications', icon: 'notifications', title: 'Your notifications', body: 'The highlighted bell at the top right opens your reminders and alarms.', spot: 'bell' },
   { path: '/coach', module: 'coach', icon: 'sparkles', title: 'Kai, your coach', body: 'Ask Kai to plan your day, review your week or fix a slipping habit. Kai sees what you log here.' },
   { path: '/nutrition', module: 'nutrition', icon: 'restaurant', title: 'Food', body: 'Set your goals once (with Kai or by hand), then log meals. Describe a meal and Kai estimates the calories and protein.' },
   { path: '/water', module: 'water', icon: 'water', title: 'Water', body: 'Tap an amount to log it. Water breaks remind you through the day until you hit your goal.' },
   { path: '/habits', module: 'habits', icon: 'flame', title: 'Habits', body: 'Every day, a few times a week, or on set days. Give a habit a time and it rings like an alarm.' },
   { path: '/meds', module: 'meds', icon: 'medkit', title: 'Medicines', body: 'Add a medicine and its times. It rings at each dose and keeps nudging until you tick it off.' },
-  { path: '/tasks', module: 'tasks', icon: 'grid', title: 'Tasks', body: 'Sorted by important and urgent, so you always know what to do first. Add a time and you get a heads-up before the deadline.' },
+  { path: '/tasks', module: 'tasks', icon: 'grid', title: 'To do', body: 'Sorted by important and urgent, so you always know what to do first. Add a time and you get a heads-up before the deadline.' },
   { path: '/training', module: 'training', icon: 'barbell', title: 'Training & sleep', body: 'Log your sets and see your PRs. Log sleep with bed and wake times and the hours are worked out for you.' },
   { path: '/body', module: 'body', icon: 'body', title: 'Weight & body', body: 'Weigh in in the morning. The trend line smooths out daily water swings.' },
   { path: '/prayers', module: 'prayers', icon: 'moon', title: 'Prayers', body: 'One tap per prayer, with reminders at prayer times for your location.' },
@@ -33,7 +34,27 @@ const STOPS: Stop[] = [
 ];
 
 let startRequested = false;
+let finishedThisSession = false; // stops the tour restarting while intro_seen is still saving
 const listeners = new Set<() => void>();
+
+/** Which header button the tour is pointing at right now (AppShell draws the highlight). */
+let spot: 'menu' | 'bell' | null = null;
+const spotListeners = new Set<() => void>();
+function setSpot(s: typeof spot) {
+  if (s === spot) return;
+  spot = s;
+  spotListeners.forEach((l) => l());
+}
+export function useTourSpot() {
+  return React.useSyncExternalStore(
+    (l) => {
+      spotListeners.add(l);
+      return () => spotListeners.delete(l);
+    },
+    () => spot,
+    () => spot,
+  );
+}
 /** Settings → "Replay the tour". */
 export function replayTour() {
   startRequested = true;
@@ -52,7 +73,7 @@ export function GuidedTour() {
 
   // start automatically the first time (right after setup), or when replayed from Settings
   useEffect(() => {
-    if (profile && !profile.intro_seen && i === null) setI(0);
+    if (profile && !profile.intro_seen && i === null && !finishedThisSession) setI(0);
   }, [profile, i]);
   useEffect(() => {
     const l = () => {
@@ -69,6 +90,7 @@ export function GuidedTour() {
 
   const stop = i !== null ? stops[i] : null;
   useEffect(() => {
+    setSpot(stop?.spot ?? null);
     if (!stop) return;
     if (pathname !== stop.path) router.navigate(stop.path as never);
     v.setValue(0);
@@ -79,6 +101,8 @@ export function GuidedTour() {
   if (!stop || i === null) return null;
 
   const end = () => {
+    finishedThisSession = true;
+    setSpot(null);
     setI(null);
     if (profile && !profile.intro_seen) updateProfile({ intro_seen: true }).catch(() => {});
     router.navigate('/' as never);

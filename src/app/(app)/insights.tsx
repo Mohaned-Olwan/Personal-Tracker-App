@@ -262,7 +262,7 @@ export default function Insights() {
 
       {on('tasks') ? (
         <Card>
-          <H2>Tasks</H2>
+          <H2>To do</H2>
           <Row gap={20}>
             <Big label="completed" v={tasksDone} color={c.accent} />
             <Big label="added" v={tasksAdded} color={c.muted} />

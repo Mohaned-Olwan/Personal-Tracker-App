@@ -224,7 +224,7 @@ export default function Home() {
     );
   if (on('tasks'))
     tiles.push(
-      <Tile key="tasks" icon="checkbox" color="#A78BFA" title="Tasks" onPress={() => go('/tasks')}
+      <Tile key="tasks" icon="checkbox" color="#A78BFA" title="To do" onPress={() => go('/tasks')}
         value={`${d.tasks.length}`} sub={doNow ? `${doNow} do-now · ${dueToday} due` : `${dueToday} due today`} />,
     );
   if (on('training'))

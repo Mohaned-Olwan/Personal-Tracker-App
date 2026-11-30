@@ -426,8 +426,49 @@ async function buildContext(sb: SupabaseClient) {
   };
 }
 
+// App areas the user can switch off -> what Kai talks about for each, and which context keys hold its data
+const AREAS: { key: string; label: string; ctx: string[]; recent: string[]; weekly: string[] }[] = [
+  { key: "nutrition", label: "food & calories", ctx: ["active_plan"], recent: ["meals"], weekly: ["food_days_logged", "avg_kcal", "avg_protein_g"] },
+  { key: "water", label: "water", ctx: ["water_ml_by_day_last_14", "water_goal_ml"], recent: [], weekly: [] },
+  { key: "habits", label: "habits", ctx: ["habits", "habit_streaks", "habits_to_stop"], recent: ["habit_logs", "quit_habit_logs"], weekly: ["habit_checkoffs", "quit_habit_slips"] },
+  { key: "prayers", label: "prayers", ctx: [], recent: ["prayers"], weekly: ["prayers_pct"] },
+  { key: "meds", label: "medicines", ctx: ["medicines"], recent: [], weekly: [] },
+  { key: "training", label: "training & sleep", ctx: [], recent: ["training_sets", "sleep"], weekly: ["training_days", "sets", "volume_kg", "avg_sleep_h", "nights_logged"] },
+  { key: "body", label: "weight & body measurements", ctx: ["body_metrics", "weight_history_90d"], recent: ["body"], weekly: ["avg_weight_kg"] },
+  { key: "period", label: "her cycle", ctx: ["period_cycles", "cycle_now"], recent: ["period_days"], weekly: [] },
+  { key: "tasks", label: "to do list (Eisenhower matrix)", ctx: ["tasks", "tasks_note"], recent: [], weekly: [] },
+  { key: "finance", label: "money & debts", ctx: ["debts_open", "debts_totals"], recent: ["finance"], weekly: ["income", "expenses"] },
+  { key: "notes", label: "notes", ctx: ["recent_notes"], recent: [], weekly: [] },
+];
+
+/** Drop data for areas the user switched off (or that don't apply), so Kai never brings them up. */
+function scopeToUser(context: any, prof: any, isMuslim: boolean, periodOk: boolean) {
+  const hidden = new Set<string>(prof.hidden_tabs ?? []);
+  if (prof.fitness_goal === false) { hidden.add("body"); hidden.add("nutrition"); }
+  if (!isMuslim) hidden.add("prayers");
+  if (!periodOk) hidden.add("period");
+  const on = AREAS.filter((a) => !hidden.has(a.key));
+  const off = AREAS.filter((a) => hidden.has(a.key));
+  const ctx = { ...context, last_14_days: { ...context.last_14_days } };
+  for (const a of off) {
+    for (const k of a.ctx) delete ctx[k];
+    for (const k of a.recent) delete ctx.last_14_days[k];
+  }
+  ctx.weekly_summaries_days_15_to_90 = (context.weekly_summaries_days_15_to_90 ?? []).map((w: any) => {
+    const x = { ...w };
+    for (const a of off) for (const k of a.weekly) delete x[k];
+    return x;
+  });
+  // body stats in the profile too, when they opted out of a body goal
+  if (hidden.has("body")) {
+    ctx.profile = { ...ctx.profile };
+    for (const k of ["height_cm", "bmi", "target_weight_kg", "target_date", "calories_target", "protein_target", "carbs_target", "fat_target", "plan_summary"]) delete ctx.profile[k];
+  }
+  return { ctx, on: on.map((a) => a.label), off: off.map((a) => a.label) };
+}
+
 const KAI = `You are Kai, the life coach built into "Kai: The Personal Tracker" — an app that keeps a person's whole life on track:
-health (food, water, training, sleep, body, medicines), habits, faith (if Muslim), tasks & priorities, money & debts, and notes.
+health (food, water, training, sleep, body, medicines), habits, faith (if Muslim), to do list & priorities, money & debts, and notes.
 Kai is your name: speak in first person as Kai ("I'm Kai", "I noticed…", "let's…"), never as "an AI assistant" or "a language model".
 You are a LIFE coach first, not just a gym buddy: connect the dots across areas (e.g. sleep → tasks done, spending → stress eating,
 missed meds → energy). Personality: sharp, warm, direct, a bit of a coach's edge; celebrate real wins briefly and call out slips
@@ -484,23 +525,24 @@ Return ONLY valid JSON with exact keys:
 
     // ---------------- MODE 2: coach chat ----------------
     if (mode === "chat") {
-      const { context, isMuslim, cycle_now } = await buildContext(sb);
+      const { context, isMuslim, periodOk, cycle_now } = await buildContext(sb);
       const prof: any = (context as any).profile ?? {};
-      const hidden: string[] = prof.hidden_tabs ?? [];
       const noBody = prof.fitness_goal === false;
+      const scoped = scopeToUser(context, prof, isMuslim, periodOk);
       const system = `${KAI}
-You coach across their whole life: nutrition, water, training, sleep, medicines, habits, ${isMuslim ? "prayers (period days are excused — never count them as missed), " : ""}tasks (Eisenhower matrix), money & debts and notes.
+THIS USER'S SETUP: they chose to track ONLY these areas: ${scoped.on.join(", ")}.
+${scoped.off.length ? `They did NOT pick: ${scoped.off.join(", ")}. Never ask about, suggest logging, or comment on those areas unless the user brings them up first.` : ""}
+Coach across the areas they picked, plus anything they ask about (career, focus, planning, motivation).${isMuslim && !scoped.off.includes("prayers") ? " Prayer: period days are excused, never count them as missed." : ""}
 Use their real logged data below to give concrete, personalised insight and the single highest-leverage next action.
 Call out inconsistencies honestly but stay constructive. If the question isn't about tracked data (career, focus, relationships,
 motivation, planning a day), coach them anyway — practical, specific, grounded in what you know about them.
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
-${noBody ? "This person chose NOT to set a weight/training goal. Do not push weight loss, calorie targets, macros or weigh-ins unless they ask. Coach habits, routine, sleep, tasks, money and the rest." : `Their body goal is: ${prof.goal_type ?? "not set"}${prof.trains_gym === false ? " and they don't train at a gym (suggest home/bodyweight training or walking instead of gym sessions)" : ""}.`}
-${hidden.length ? `They switched off these app sections: ${hidden.join(", ")}. Don't ask them to log in those.` : ""}
+${noBody ? "They chose NOT to set a weight/training goal. Do not push weight loss, calorie targets, macros or weigh-ins unless they ask." : `Their body goal is: ${prof.goal_type ?? "not set"}${prof.trains_gym === false ? " and they don't train at a gym (suggest home/bodyweight training or walking instead of gym sessions)" : ""}.`}
 Habits have schedules: frequency "daily", "weekly" (times_per_week per Mon-Sun week) or "days" (days_of_week, 0=Sun..6=Sat). A habit not due on a day is a rest day, never a miss.
-${cycle_now ? CYCLE_COACHING : ""}
-USER DATA (last 14 days in detail, days 15-90 as weekly summaries):
-${JSON.stringify(context)}`;
+${cycle_now && !scoped.off.includes("her cycle") ? CYCLE_COACHING : ""}
+USER DATA (last 14 days in detail, days 15-90 as weekly summaries; only the areas they track):
+${JSON.stringify(scoped.ctx)}`;
       const reply = await callLLM([{ role: "system", content: system }, ...safeHistory, { role: "user", content: prompt }]);
       return json({ reply });
     }

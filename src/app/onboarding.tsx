@@ -56,7 +56,9 @@ export default function Onboarding() {
 
   // Modules that apply to this person (Cycle for women, Prayers for Muslims)
   const draft = useMemo(() => ({ gender, religion, hidden_tabs: [] }) as unknown as Profile, [gender, religion]);
-  const modules = toggleableModules(draft);
+  // Kai, Insights, Notifications and To do are always on; the picker is only for what you track
+  const ALWAYS: ModuleKey[] = ['coach', 'insights', 'notifications', 'tasks'];
+  const modules = toggleableModules(draft).filter((m) => !ALWAYS.includes(m.key!));
   // Sensible starting picks from step 2; the user can change them
   const suggestedHidden = (): Set<ModuleKey> => {
     const h = new Set<ModuleKey>();

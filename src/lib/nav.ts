@@ -48,7 +48,7 @@ export const NAV: NavSection[] = [
   {
     label: 'Life & work',
     items: [
-      { path: '/tasks', title: 'Tasks', icon: 'checkbox', key: 'tasks' },
+      { path: '/tasks', title: 'To do', icon: 'checkbox', key: 'tasks' },
       { path: '/finance', title: 'Money', icon: 'wallet', key: 'finance' },
       { path: '/notes', title: 'Notes', icon: 'document-text', key: 'notes' },
     ],

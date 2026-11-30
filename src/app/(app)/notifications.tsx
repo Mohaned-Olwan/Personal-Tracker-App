@@ -31,7 +31,7 @@ const FILTERS: { key: 'all' | ReminderKind; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'med', label: 'Medicines' },
   { key: 'habit', label: 'Habits' },
-  { key: 'task', label: 'Tasks' },
+  { key: 'task', label: 'To do' },
   { key: 'water', label: 'Water' },
   { key: 'food', label: 'Food' },
   { key: 'prayer', label: 'Prayers' },

@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
-import { GuidedTour } from './GuidedTour';
+import { GuidedTour, useTourSpot } from './GuidedTour';
 import { useCoachUnread } from '@/lib/coachStore';
 import { useNetStatus } from '@/lib/offline';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
@@ -96,30 +96,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </View>
   ) : null;
 
+  const spot = useTourSpot();
   const topBar = (
     <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: screenBg(c) }]}>
       {!wide ? (
-        <Pressable
-          onPress={() => animate(open ? 0 : 1)}
-          hitSlop={10}
-          accessibilityLabel="Open menu"
-          style={({ pressed }) => [styles.menuBtn, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <MenuGlyph color={c.text} />
-        </Pressable>
+        <Spotlight on={spot === 'menu'}>
+          <Pressable
+            onPress={() => animate(open ? 0 : 1)}
+            hitSlop={10}
+            accessibilityLabel="Open menu"
+            style={({ pressed }) => [styles.menuBtn, spot === 'menu' ? { backgroundColor: c.accent, borderColor: c.accent } : { backgroundColor: c.card, borderColor: c.border }, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <MenuGlyph color={spot === 'menu' ? c.accentText : c.text} />
+          </Pressable>
+        </Spotlight>
       ) : null}
       <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
         {title}
       </Text>
       {pathname !== '/notifications' && moduleOn(profile, 'notifications') ? (
-        <Pressable
-          onPress={() => router.navigate('/notifications' as never)}
-          hitSlop={10}
-          accessibilityLabel="Notifications"
-          style={({ pressed }) => [styles.menuBtn, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
-        >
-          <Ionicons name="notifications-outline" size={19} color={c.text} />
-        </Pressable>
+        <Spotlight on={spot === 'bell'}>
+          <Pressable
+            onPress={() => router.navigate('/notifications' as never)}
+            hitSlop={10}
+            accessibilityLabel="Notifications"
+            style={({ pressed }) => [styles.menuBtn, spot === 'bell' ? { backgroundColor: c.accent, borderColor: c.accent } : { backgroundColor: c.card, borderColor: c.border }, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Ionicons name={spot === 'bell' ? 'notifications' : 'notifications-outline'} size={19} color={spot === 'bell' ? c.accentText : c.text} />
+          </Pressable>
+        </Spotlight>
       ) : null}
     </View>
   );
@@ -300,3 +305,38 @@ const styles = StyleSheet.create({
   section: { fontSize: 11, fontWeight: '600', marginLeft: 12, marginBottom: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12 },
 });
+
+/** Tour highlight: a pulsing accent ring around a header button. */
+function Spotlight({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const c = useTheme();
+  const v = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (!on) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [on, v]);
+  return (
+    <View>
+      {on ? (
+        <>
+          <View pointerEvents="none" style={{ position: 'absolute', top: -6, left: -6, right: -6, bottom: -6, borderRadius: 16, borderWidth: 2, borderColor: c.accent }} />
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', top: -6, left: -6, right: -6, bottom: -6, borderRadius: 16, borderWidth: 2, borderColor: c.accent,
+              opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 0] }),
+              transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
+            }}
+          />
+        </>
+      ) : null}
+      {children}
+    </View>
+  );
+}

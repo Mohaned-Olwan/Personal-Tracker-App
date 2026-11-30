@@ -57,7 +57,7 @@ const SLIDES: Slide[] = [
   {
     key: 'tasks', module: 'tasks', icon: 'grid', color: '#818CF8',
     title: 'Do what matters first',
-    body: 'Tasks sort into the urgent/important matrix, with deadlines down to the minute and a heads-up 30 minutes before.',
+    body: 'Your to do list sorts into the urgent/important matrix, with deadlines down to the minute and a heads-up 30 minutes before.',
     chips: [{ icon: 'flash', text: 'Do now' }, { icon: 'calendar', text: 'Schedule' }, { icon: 'people', text: 'Delegate' }],
   },
   {

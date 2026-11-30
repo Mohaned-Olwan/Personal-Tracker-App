@@ -383,19 +383,30 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
   const device = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const [tz, setTz] = useState(p.timezone ?? device);
   const h = p.day_start_hour ?? 0;
-  const fmt = (n: number) => `${String(n).padStart(2, '0')}:00`;
+  const fmt = (n: number) => `${n % 12 === 0 ? 12 : n % 12}:00 ${n < 12 ? 'AM' : 'PM'}`;
+  const before = (n: number) => fmt(n - 1).replace(':00', ':59');
   return (
     <Card>
-      <H2>Day & streaks</H2>
+      <H2>When your day starts</H2>
       <Muted>
-        A new day — and the streak check — starts at <Text style={{ color: c.text, fontWeight: '600' }}>{fmt(h)}</Text>. Night shift? Set it
-        to 04:00 so a 2 AM meal still counts as yesterday.
+        Your tracking day resets at this time, not at midnight. Food, water, habits, prayers and streaks all switch to the new day here.
+        Up late or on night shift? Move it later so what you log after midnight still counts for the day you were living.
       </Muted>
       <Row style={{ justifyContent: 'center' }} gap={20}>
         <IconBtn name="remove-circle-outline" size={30} color={c.text} onPress={() => h > 0 && save({ day_start_hour: h - 1 }, '')} />
-        <Text style={{ color: c.text, fontSize: 28, fontWeight: '500', minWidth: 90, textAlign: 'center' }}>{fmt(h)}</Text>
+        <Text style={{ color: c.text, fontSize: 28, fontWeight: '500', minWidth: 130, textAlign: 'center' }}>{fmt(h)}</Text>
         <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => h < 12 && save({ day_start_hour: h + 1 }, '')} />
       </Row>
+      <View style={{ backgroundColor: c.cardAlt, borderRadius: 10, padding: 12, gap: 4 }}>
+        <Text style={{ color: c.text, fontWeight: '500' }}>
+          Your day runs {fmt(h)} → {h === 0 ? '11:59 PM' : `${before(h)} next morning`}
+        </Text>
+        <Muted>
+          {h === 0
+            ? 'Midnight, like a normal calendar. A meal at 2:00 AM counts for the new day.'
+            : `Example: a meal at ${fmt(Math.max(0, h - 1)).replace(':00', ':30')} counts for the day before, because your new day only starts at ${fmt(h)}.`}
+        </Muted>
+      </View>
       <ListPicker
         label="Time zone"
         value={tz}

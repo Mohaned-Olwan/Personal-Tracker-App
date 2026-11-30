@@ -11,7 +11,7 @@ import { useTheme, screenBg } from '@/lib/theme';
 
 const FEATURES: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
   { icon: 'sparkles-outline', text: 'Kai, a life coach that reads what you log' },
-  { icon: 'grid-outline', text: 'Tasks by priority, habits with alarms, notes' },
+  { icon: 'grid-outline', text: 'To do list by priority, habits with alarms, notes' },
   { icon: 'heart-outline', text: 'Food, water, sleep, training & medicines' },
   { icon: 'wallet-outline', text: 'Money and debts: who owes who' },
   { icon: 'notifications-outline', text: 'Reminders that keep everything on track' },

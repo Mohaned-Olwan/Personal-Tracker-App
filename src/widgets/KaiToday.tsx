@@ -32,7 +32,7 @@ const KaiToday = (props: KaiTodayProps) => {
       <LinearProgressIndicator progress={props.score / 100} color="#FFD60A" trackColor="#26272B" modifiers={[fillMaxWidth(), height(6)]} />
       <Spacer modifiers={[height(8)]} />
       <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Water  ${props.water}`}</Text>
-      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Tasks  ${props.tasks}`}</Text>
+      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`To do  ${props.tasks}`}</Text>
       <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Meds  ${props.meds}`}</Text>
       <Spacer modifiers={[height(4)]} />
       <Text color="#8A8D94" style={{ fontSize: 12 }} maxLines={1}>{`Next: ${props.next}`}</Text>
