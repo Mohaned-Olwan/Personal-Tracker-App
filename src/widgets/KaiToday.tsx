@@ -23,7 +23,7 @@ const KaiToday = (props: KaiTodayProps) => {
     <Column modifiers={[fillMaxSize(), background('#111214'), cornerRadius(24), paddingAll(14)]}>
       <Row modifiers={[fillMaxWidth()]} horizontalArrangement="spaceBetween">
         <Text color="#FFD60A" style={{ fontSize: 13, fontWeight: '800' }}>
-          KAI · TODAY
+          Kai · today
         </Text>
         <Text color="#F5F5F7" style={{ fontSize: 20, fontWeight: '900' }}>
           {`${props.score}%`}
@@ -31,9 +31,9 @@ const KaiToday = (props: KaiTodayProps) => {
       </Row>
       <LinearProgressIndicator progress={props.score / 100} color="#FFD60A" trackColor="#26272B" modifiers={[fillMaxWidth(), height(6)]} />
       <Spacer modifiers={[height(8)]} />
-      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`💧 ${props.water}`}</Text>
-      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`✅ ${props.tasks}`}</Text>
-      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`💊 ${props.meds}`}</Text>
+      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Water  ${props.water}`}</Text>
+      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Tasks  ${props.tasks}`}</Text>
+      <Text color="#F5F5F7" style={{ fontSize: 13 }}>{`Meds  ${props.meds}`}</Text>
       <Spacer modifiers={[height(4)]} />
       <Text color="#8A8D94" style={{ fontSize: 12 }} maxLines={1}>{`Next: ${props.next}`}</Text>
     </Column>

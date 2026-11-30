@@ -59,7 +59,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <ThemeSection onPick={(id) => save({ theme: id }, `${THEMES[id].name} theme`)} />
+      <ThemeSection onPick={(id) => save({ theme: id }, `${THEMES[id].name} theme`)} onGlass={(v) => save({ glass_effect: v }, v ? 'Glass on' : 'Glass off')} />
       <TabsSection p={p} save={save} />
       {moduleOn(p, 'nutrition') ? <TargetsSection p={p} latestWeight={latestWeight} save={save} /> : null}
       <ProfileSection p={p} save={save} />
@@ -106,13 +106,22 @@ export default function Settings() {
 }
 
 /* ---------------- Theme ---------------- */
-function ThemeSection({ onPick }: { onPick: (id: ThemeId) => void }) {
+function ThemeSection({ onPick, onGlass }: { onPick: (id: ThemeId) => void; onGlass: (on: boolean) => void }) {
   const c = useTheme();
-  const { themeId, setThemeId } = useThemeControl();
+  const { themeId, setThemeId, glass, setGlass } = useThemeControl();
   return (
     <Card>
       <H2>Theme</H2>
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <ToggleRow
+        label="Glass effect"
+        sub="See-through cards over a soft background tint. Works with every theme"
+        value={glass}
+        onChange={(v) => {
+          setGlass(v);
+          onGlass(v);
+        }}
+      />
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         {THEME_ORDER.map((id) => {
           const t = THEMES[id];
           const on = id === themeId;
@@ -131,18 +140,18 @@ function ThemeSection({ onPick }: { onPick: (id: ThemeId) => void }) {
                 overflow: 'hidden',
               }}
             >
-              <View style={{ backgroundColor: t.gradient ? t.gradient[1] : t.bg, padding: 10, gap: 6, height: 74 }}>
-                <View style={{ backgroundColor: t.card, borderRadius: 6, height: 18, borderWidth: 1, borderColor: t.border, justifyContent: 'center', paddingHorizontal: 6 }}>
+              <View style={{ backgroundColor: t.bg, padding: 12, gap: 8, height: 72 }}>
+                <View style={{ backgroundColor: t.card, borderRadius: 6, height: 18, borderWidth: 1, borderColor: t.border, justifyContent: 'center', paddingHorizontal: 8 }}>
                   <View style={{ width: '60%', height: 4, borderRadius: 2, backgroundColor: t.text, opacity: 0.7 }} />
                 </View>
-                <Row gap={5}>
+                <Row gap={4}>
                   <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.accent }} />
                   <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.info }} />
                   <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.danger }} />
                 </Row>
               </View>
-              <Row style={{ backgroundColor: t.gradient ? t.gradient[0] : t.card, paddingHorizontal: 10, paddingVertical: 7, justifyContent: 'space-between' }}>
-                <Text style={{ color: t.text, fontWeight: '800', fontSize: 13 }}>{t.name}</Text>
+              <Row style={{ backgroundColor: t.card, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'space-between' }}>
+                <Text style={{ color: t.text, fontWeight: '600', fontSize: 13 }}>{t.name}</Text>
                 {on ? <Ionicons name="checkmark-circle" size={16} color={t.accent} /> : null}
               </Row>
             </Pressable>
@@ -176,12 +185,12 @@ function TabsSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, 
               key={i.key}
               onPress={() => flip(i.key!, i.title)}
               style={{
-                flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12,
+                flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
                 borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.accentSoft : c.cardAlt, opacity: on ? 1 : 0.6,
               }}
             >
               <Ionicons name={(on ? i.icon : `${i.icon}-outline`) as never} size={16} color={on ? c.accent : c.muted} />
-              <Text style={{ color: on ? c.text : c.muted, fontWeight: '700', textDecorationLine: on ? 'none' : 'line-through' }}>{i.title}</Text>
+              <Text style={{ color: on ? c.text : c.muted, fontWeight: '500', textDecorationLine: on ? 'none' : 'line-through' }}>{i.title}</Text>
             </Pressable>
           );
         })}
@@ -218,8 +227,8 @@ function TargetsSection({
     <Card>
       <Row style={{ justifyContent: 'space-between' }}>
         <H2>Targets</H2>
-        <View style={{ backgroundColor: p.targets_source === 'ai' ? c.accentSoft : c.cardAlt, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
-          <Text style={{ color: p.targets_source === 'ai' ? c.accent : c.muted, fontWeight: '800', fontSize: 12 }}>
+        <View style={{ backgroundColor: p.targets_source === 'ai' ? c.accentSoft : c.cardAlt, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Text style={{ color: p.targets_source === 'ai' ? c.accent : c.muted, fontWeight: '600', fontSize: 12 }}>
             {p.targets_source === 'ai' ? 'Set by Kai' : 'Manual'}
           </Text>
         </View>
@@ -237,7 +246,7 @@ function TargetsSection({
       </Row>
 
       {p.plan_summary ? (
-        <View style={{ backgroundColor: c.cardAlt, borderRadius: 14, padding: 12, gap: 4 }}>
+        <View style={{ backgroundColor: c.cardAlt, borderRadius: 12, padding: 12, gap: 4 }}>
           <Label>Current plan</Label>
           <Text style={{ color: c.text, lineHeight: 20 }}>{p.plan_summary}</Text>
         </View>
@@ -246,10 +255,10 @@ function TargetsSection({
       <Btn title="Update targets with Kai" icon="sparkles" onPress={() => router.push('/goal-coach')} />
 
       <Pressable onPress={() => setOverride(!override)}>
-        <Row gap={10}>
+        <Row gap={12}>
           <Check checked={override} onPress={() => setOverride(!override)} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: c.text, fontWeight: '700' }}>Override targets manually</Text>
+            <Text style={{ color: c.text, fontWeight: '500' }}>Override targets manually</Text>
             <Muted>Use your own numbers instead of Kai's</Muted>
           </View>
         </Row>
@@ -257,7 +266,7 @@ function TargetsSection({
 
       {override ? (
         <>
-          <Row gap={10}>
+          <Row gap={12}>
             <Field containerStyle={{ flex: 1 }} label="Calories / day" value={cal} onChangeText={setCal} keyboardType="number-pad" />
             <Field containerStyle={{ flex: 1 }} label="Protein g / day" value={pro} onChangeText={setPro} keyboardType="number-pad" />
           </Row>
@@ -293,15 +302,15 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
     <Card>
       <H2>Profile</H2>
       <Field label="Name" value={name} onChangeText={setName} />
-      <Row gap={10}>
+      <Row gap={12}>
         <DateField label="Date of birth" value={dob || null} onChange={(v) => setDob(v ?? '')} minYear={new Date().getFullYear() - 90} maxYear={new Date().getFullYear() - 10} />
         <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" />
       </Row>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Label>Gender</Label>
         <Segmented<Gender> value={gender} onChange={setGender} options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} />
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Label>Religion</Label>
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {RELIGIONS.map((r) => (
@@ -309,7 +318,7 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
           ))}
         </Row>
       </View>
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Label>Activity level</Label>
         <Segmented<Activity> value={activity ?? 'medium'} onChange={setActivity} options={ACTIVITY.map((a) => ({ value: a.value, label: a.label }))} />
         <Muted>{ACTIVITY.find((a) => a.value === activity)?.desc}</Muted>
@@ -339,12 +348,12 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
     <Card>
       <H2>Day & streaks</H2>
       <Muted>
-        A new day — and the streak check — starts at <Text style={{ color: c.text, fontWeight: '800' }}>{fmt(h)}</Text>. Night shift? Set it
+        A new day — and the streak check — starts at <Text style={{ color: c.text, fontWeight: '600' }}>{fmt(h)}</Text>. Night shift? Set it
         to 04:00 so a 2 AM meal still counts as yesterday.
       </Muted>
-      <Row style={{ justifyContent: 'center' }} gap={18}>
+      <Row style={{ justifyContent: 'center' }} gap={20}>
         <IconBtn name="remove-circle-outline" size={30} color={c.text} onPress={() => h > 0 && save({ day_start_hour: h - 1 }, '')} />
-        <Text style={{ color: c.text, fontSize: 28, fontWeight: '800', minWidth: 90, textAlign: 'center' }}>{fmt(h)}</Text>
+        <Text style={{ color: c.text, fontSize: 28, fontWeight: '500', minWidth: 90, textAlign: 'center' }}>{fmt(h)}</Text>
         <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => h < 12 && save({ day_start_hour: h + 1 }, '')} />
       </Row>
       <ListPicker
@@ -408,7 +417,7 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
         <>
           <ToggleRow label="Water breaks" sub="Every few hours while you're awake" value={p.notif_water} onChange={(v) => save({ notif_water: v }, '')} />
           <Label>Daily water goal</Label>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[2000, 2500, 3000, 3500, 4000].map((ml) => (
               <Chip key={ml} label={`${ml / 1000} L`} active={p.water_goal_ml === ml} onPress={() => save({ water_goal_ml: ml }, `Water goal ${ml / 1000} L`)} />
             ))}
@@ -416,7 +425,7 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
           {p.notif_water ? (
             <>
               <Label>Remind me every</Label>
-              <Row gap={6} style={{ flexWrap: 'wrap' }}>
+              <Row gap={8} style={{ flexWrap: 'wrap' }}>
                 {[60, 90, 120, 180].map((m) => (
                   <Chip key={m} label={m < 120 ? `${m} min` : `${m / 60} h`} active={p.water_interval_min === m} onPress={() => save({ water_interval_min: m }, '')} />
                 ))}
@@ -449,9 +458,9 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
                   <Pressable
                     key={t}
                     onPress={() => save({ food_reminder_times: times.filter((x) => x !== t) }, 'Removed')}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent }}
                   >
-                    <Text style={{ color: c.accent, fontWeight: '800' }}>{fmt12(t)}</Text>
+                    <Text style={{ color: c.accent, fontWeight: '600' }}>{fmt12(t)}</Text>
                     <Ionicons name="close" size={14} color={c.accent} />
                   </Pressable>
                 ))}
@@ -472,7 +481,7 @@ function CycleLengths({ p, save }: { p: Profile; save: (patch: Partial<Profile>,
   const [cycle, setCycle] = useState(String(p.cycle_length_days ?? 28));
   return (
     <>
-      <Row gap={10}>
+      <Row gap={12}>
         <Field containerStyle={{ flex: 1 }} label="Period lasts (days)" value={period} onChangeText={setPeriod} keyboardType="number-pad" />
         <Field containerStyle={{ flex: 1 }} label="Cycle length (days)" value={cycle} onChangeText={setCycle} keyboardType="number-pad" />
       </Row>
@@ -494,7 +503,7 @@ function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: strin
   return (
     <Row gap={12}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: c.text, fontWeight: '700' }}>{label}</Text>
+        <Text style={{ color: c.text, fontWeight: '500' }}>{label}</Text>
         {sub ? <Muted>{sub}</Muted> : null}
       </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: c.accent, false: c.cardAlt }} thumbColor={c.dark ? '#fff' : undefined} />
@@ -505,9 +514,9 @@ function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: strin
 function Pill({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: c.cardAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, minWidth: 96, flexGrow: 1 }}>
-      <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>{label}</Text>
-      <Text style={{ color: c.text, fontSize: 17, fontWeight: '800' }}>{value}</Text>
+    <View style={{ backgroundColor: c.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minWidth: 96, flexGrow: 1 }}>
+      <Text style={{ color: c.muted, fontSize: 11, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ color: c.text, fontSize: 17, fontWeight: '600' }}>{value}</Text>
       {sub ? <Text style={{ color: c.muted, fontSize: 11 }}>{sub}</Text> : null}
     </View>
   );

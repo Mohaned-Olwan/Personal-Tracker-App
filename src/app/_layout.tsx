@@ -13,13 +13,14 @@ import { THEMES, ThemeProvider, useTheme, useThemeControl, type ThemeId } from '
 /** When the profile loads, adopt the theme saved on it (once per sign-in). */
 function ThemeSync() {
   const { profile } = useAuth();
-  const { setThemeId } = useThemeControl();
+  const { setThemeId, setGlass } = useThemeControl();
   const applied = useRef<string | null>(null);
   useEffect(() => {
     if (!profile || applied.current === profile.user_id) return;
     applied.current = profile.user_id;
     if (profile.theme && profile.theme in THEMES) setThemeId(profile.theme as ThemeId);
-  }, [profile, setThemeId]);
+    setGlass(!!profile.glass_effect);
+  }, [profile, setThemeId, setGlass]);
   return null;
 }
 

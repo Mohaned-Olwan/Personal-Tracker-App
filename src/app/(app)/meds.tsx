@@ -57,7 +57,7 @@ export default function Meds() {
         setLogs((ls) => ls.filter((x) => x.id !== temp.id));
         return notify('Failed', error.message);
       }
-      toast(`${m.name} taken ✓`, { icon: 'medkit' });
+      toast(`${m.name} taken`, { icon: 'medkit' });
     }
     rescheduleSoon(profile); // stops the "still need to take" nudges for this dose
     reload();
@@ -75,19 +75,19 @@ export default function Meds() {
     <Screen refreshing={refreshing} onRefresh={reload}>
       <Row style={{ justifyContent: 'space-between' }}>
         <IconBtn name="chevron-back" color={c.text} onPress={() => setDate(addDays(date, -1))} />
-        <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>{isToday ? 'Today' : prettyDate(date)}</Text>
+        <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>{isToday ? 'Today' : prettyDate(date)}</Text>
         <IconBtn name="chevron-forward" color={c.text} onPress={() => setDate(addDays(date, 1))} />
       </Row>
 
       <Card>
         <Row gap={16}>
           <ProgressRing size={84} stroke={9} progress={doses.length ? takenCount / doses.length : 0} color="#F472B6">
-            <Text style={{ color: c.text, fontWeight: '900', fontSize: 18 }}>
+            <Text style={{ color: c.text, fontWeight: '600', fontSize: 18 }}>
               {takenCount}/{doses.length}
             </Text>
           </ProgressRing>
           <View style={{ flex: 1, gap: 4 }}>
-            <H2>{doses.length === 0 ? 'No doses scheduled' : takenCount === doses.length ? 'All doses taken 🎉' : `${doses.length - takenCount} dose${doses.length - takenCount > 1 ? 's' : ''} left`}</H2>
+            <H2>{doses.length === 0 ? 'No doses scheduled' : takenCount === doses.length ? 'All doses taken' : `${doses.length - takenCount} dose${doses.length - takenCount > 1 ? 's' : ''} left`}</H2>
             <Muted>
               Each dose rings at its time, then nudges every {MED_REPEAT_MIN} min until you tick it off here.
             </Muted>
@@ -103,10 +103,10 @@ export default function Meds() {
             const late = isToday && !tk && t < nowHHMM();
             return (
               <Pressable key={`${m.id}-${t}`} onPress={() => toggle(m, t)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-                <Row gap={12} style={{ paddingVertical: 6 }}>
+                <Row gap={12} style={{ paddingVertical: 8 }}>
                   <Check checked={!!tk} onPress={() => toggle(m, t)} size={26} color={m.color} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.text, fontWeight: '800', fontSize: 15, textDecorationLine: tk ? 'line-through' : 'none' }}>
+                    <Text style={{ color: c.text, fontWeight: '600', fontSize: 15, textDecorationLine: tk ? 'line-through' : 'none' }}>
                       {m.name}
                       {m.dose ? <Text style={{ color: c.muted, fontWeight: '600' }}> · {m.dose}</Text> : null}
                     </Text>
@@ -128,7 +128,7 @@ export default function Meds() {
       </Row>
       {meds.length === 0 ? (
         <Card>
-          <Empty text="Add a medicine or supplement with its times and Kai will remind you." icon="medkit-outline" />
+          <Empty text="Add a medicine or supplement with its times and Kai will remind you" icon="medkit-outline" />
         </Card>
       ) : null}
       {meds.map((m) => (
@@ -138,7 +138,7 @@ export default function Meds() {
               <Ionicons name="medkit" size={19} color={m.color} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: c.text, fontWeight: '800' }}>
+              <Text style={{ color: c.text, fontWeight: '600' }}>
                 {m.name}
                 {m.dose ? <Text style={{ color: c.muted, fontWeight: '600' }}> · {m.dose}</Text> : null}
               </Text>
@@ -149,7 +149,7 @@ export default function Meds() {
               </Muted>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ color: c.text, fontWeight: '800' }}>{Math.round(adherence(m) * 100)}%</Text>
+              <Text style={{ color: c.text, fontWeight: '600' }}>{Math.round(adherence(m) * 100)}%</Text>
               <Muted style={{ fontSize: 11 }}>7-day</Muted>
             </View>
           </Row>
@@ -223,7 +223,7 @@ function MedEditor({ med, uid, onClose, onSaved }: { med: Partial<Medication> | 
     <Modal visible={!!med} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
         <View style={{ backgroundColor: solid(c), borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%', width: '100%', maxWidth: 760, alignSelf: 'center', borderWidth: 1, borderColor: c.border }}>
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
             <Row style={{ justifyContent: 'space-between' }}>
               <H2>{med?.id ? 'Edit medicine' : 'New medicine'}</H2>
               <IconBtn name="close" onPress={onClose} color={c.text} label="Close" />
@@ -231,7 +231,7 @@ function MedEditor({ med, uid, onClose, onSaved }: { med: Partial<Medication> | 
             <Field label="Name" value={name} onChangeText={setName} placeholder="Vitamin D, Panadol…" autoFocus={!med?.id} />
             <Field label="Dose (optional)" value={dose} onChangeText={setDose} placeholder="1 tablet, 500 mg, 5 ml" />
             <Label>How many times a day?</Label>
-            <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
               {[1, 2, 3, 4].map((n) => (
                 <Chip key={n} label={`${n}×`} active={times.length === n} onPress={() => preset(n)} />
               ))}
@@ -248,16 +248,16 @@ function MedEditor({ med, uid, onClose, onSaved }: { med: Partial<Medication> | 
             {times.length < 8 ? <Btn small title="Add a time" icon="add" variant="secondary" onPress={() => setTimes((ts) => [...ts, '12:00'])} /> : null}
             <DateField label="Until (optional)" value={end} onChange={setEnd} placeholder="Ongoing" clearable maxYear={new Date().getFullYear() + 3} minYear={new Date().getFullYear()} />
             <Label>Colour</Label>
-            <Row gap={10} style={{ flexWrap: 'wrap' }}>
+            <Row gap={12} style={{ flexWrap: 'wrap' }}>
               {HABIT_COLORS.map((col) => (
                 <Pressable key={col} onPress={() => setColor(col)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: col, borderWidth: 3, borderColor: color === col ? c.text : 'transparent' }} />
               ))}
             </Row>
             <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="With food, before sleep…" multiline />
             {med?.id ? (
-              <Pressable onPress={() => setActive(!active)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable onPress={() => setActive(!active)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Check checked={!active} onPress={() => setActive(!active)} />
-                <Text style={{ color: c.text, fontWeight: '700' }}>Paused (no reminders, history kept)</Text>
+                <Text style={{ color: c.text, fontWeight: '500' }}>Paused (no reminders, history kept)</Text>
               </Pressable>
             ) : null}
             <Btn title="Save" icon="checkmark" onPress={save} loading={busy} />

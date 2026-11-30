@@ -70,7 +70,7 @@ export default function Tasks() {
     setTasks((ts) => ts.map((x) => (x.id === task.id ? { ...x, is_completed, completed_at } : x)));
     const { error } = await supabase.from('tasks').update({ is_completed, completed_at }).eq('id', task.id);
     if (error) return notify('Update failed', error.message);
-    if (is_completed) toast('Task done ✓', { icon: 'checkmark-done' });
+    if (is_completed) toast('Task done', { icon: 'checkmark-done' });
     rescheduleSoon(profile);
   };
 
@@ -84,16 +84,16 @@ export default function Tasks() {
     const q = quadOf(task);
     return (
       <Pressable key={task.id} onPress={() => setEditing(task)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-        <Row gap={10} style={{ paddingVertical: compact ? 6 : 8, alignItems: 'flex-start' }}>
+        <Row gap={12} style={{ paddingVertical: compact ? 6 : 8, alignItems: 'flex-start' }}>
           <Check checked={task.is_completed} onPress={() => toggle(task)} size={22} color={q.color} />
           <View style={{ flex: 1 }}>
             <Text
-              style={{ color: task.is_completed ? c.muted : c.text, fontWeight: '700', fontSize: 15, textDecorationLine: task.is_completed ? 'line-through' : 'none' }}
+              style={{ color: task.is_completed ? c.muted : c.text, fontWeight: '500', fontSize: 15, textDecorationLine: task.is_completed ? 'line-through' : 'none' }}
             >
               {task.title}
             </Text>
             <Row gap={8} style={{ marginTop: 2, flexWrap: 'wrap' }}>
-              {!compact ? <Text style={{ color: q.color, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' }}>{q.title}</Text> : null}
+              {!compact ? <Text style={{ color: q.color, fontSize: 11, fontWeight: '600' }}>{q.title}</Text> : null}
               {task.due_date ? (
                 <Text style={{ color: overdue ? c.danger : c.muted, fontSize: 12, fontWeight: overdue ? '700' : '400' }}>
                   {overdue ? 'Overdue · ' : ''}
@@ -134,13 +134,13 @@ export default function Tasks() {
                       <Ionicons name={q.icon} size={15} color={q.color} />
                     </View>
                     <View>
-                      <Text style={{ color: c.text, fontWeight: '800' }}>{q.title}</Text>
+                      <Text style={{ color: c.text, fontWeight: '600' }}>{q.title}</Text>
                       <Text style={{ color: c.muted, fontSize: 11 }}>{q.hint}</Text>
                     </View>
                   </Row>
                   <IconBtn name="add" color={q.color} label={`Add to ${q.title}`} onPress={() => setEditing({ important: q.important, urgent: q.urgent, due_date: q.urgent ? t : null })} />
                 </Row>
-                {items.length ? items.map((x) => row(x, true)) : <Muted>{q.key === 'do' ? 'Nothing on fire 🎉' : 'Empty'}</Muted>}
+                {items.length ? items.map((x) => row(x, true)) : <Muted>{q.key === 'do' ? 'Nothing urgent' : 'Empty'}</Muted>}
               </Card>
             );
           })}
@@ -154,7 +154,7 @@ export default function Tasks() {
       ) : null}
 
       {view === 'done' ? (
-        <Card>{done.length ? done.slice(0, 100).map((x) => row(x)) : <Empty text="Nothing completed yet." icon="trophy-outline" />}</Card>
+        <Card>{done.length ? done.slice(0, 100).map((x) => row(x)) : <Empty text="Nothing completed yet" icon="trophy-outline" />}</Card>
       ) : null}
 
       <TaskEditor
@@ -256,14 +256,14 @@ function TaskEditor({
             borderColor: c.border,
           }}
         >
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
             <Row style={{ justifyContent: 'space-between' }}>
               <H2>{task?.id ? 'Edit task' : 'New task'}</H2>
               <IconBtn name="close" onPress={onClose} color={c.text} label="Close" />
             </Row>
             <Field label="Title" value={title} onChangeText={setTitle} placeholder="What has to get done?" autoFocus={!task?.id} />
 
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 8 }}>
               <Muted>Where does it belong?</Muted>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {QUADS.map((q) => {
@@ -276,13 +276,13 @@ function TaskEditor({
                         setUrgent(q.urgent);
                       }}
                       style={{
-                        flexBasis: '47%', flexGrow: 1, padding: 12, borderRadius: 14, gap: 2,
+                        flexBasis: '47%', flexGrow: 1, padding: 12, borderRadius: 12, gap: 2,
                         borderWidth: 1.5, borderColor: on ? q.color : c.border, backgroundColor: on ? tint(q.color, 0.14) : c.cardAlt,
                       }}
                     >
-                      <Row gap={6}>
+                      <Row gap={8}>
                         <Ionicons name={q.icon} size={14} color={q.color} />
-                        <Text style={{ color: c.text, fontWeight: '800' }}>{q.title}</Text>
+                        <Text style={{ color: c.text, fontWeight: '600' }}>{q.title}</Text>
                       </Row>
                       <Text style={{ color: c.muted, fontSize: 11 }}>{q.hint}</Text>
                     </Pressable>
@@ -291,7 +291,7 @@ function TaskEditor({
               </View>
             </View>
 
-            <Row gap={10}>
+            <Row gap={12}>
               <DateField label="Due date" value={due} onChange={setDue} placeholder="No date" clearable />
               <TimeField label="Deadline time" value={dueTime} onChange={setDueTime} placeholder="Optional" clearable defaultValue="17:00" />
             </Row>

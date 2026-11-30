@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import {
@@ -97,7 +98,7 @@ function Training({ date }: { date: string }) {
       .insert({ user_id: session!.user.id, log_date: date, exercise_name: exercise.trim(), weight: w, reps: r });
     setBusy(false);
     if (error) return notify('Save failed', error.message);
-    if (isPr && pr) toast(`New PR 🏆 ${exercise.trim()} ${w} × ${r}`, { icon: 'trophy' });
+    if (isPr && pr) toast(`New PR · ${exercise.trim()} ${w} × ${r}`, { icon: 'trophy' });
     else toast(`Set logged · ${w} × ${r}`, { icon: 'barbell' });
     setReps(''); // keep exercise + weight for the next set
     reload();
@@ -123,13 +124,13 @@ function Training({ date }: { date: string }) {
         <H2>Log a set</H2>
         <Field label="Exercise" value={exercise} onChangeText={setExercise} placeholder="Bench press" autoCapitalize="words" />
         {recent.length ? (
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {recent.map((e) => (
               <Chip key={e} label={e} active={e.toLowerCase() === exercise.trim().toLowerCase()} onPress={() => setExercise(e)} />
             ))}
           </Row>
         ) : null}
-        <Row gap={10}>
+        <Row gap={12}>
           <Field containerStyle={{ flex: 1 }} label="Weight (kg)" value={weight} onChangeText={setWeight} keyboardType="decimal-pad" placeholder="0" />
           <Field containerStyle={{ flex: 1 }} label="Reps" value={reps} onChangeText={setReps} keyboardType="number-pad" placeholder="0" />
         </Row>
@@ -149,7 +150,7 @@ function Training({ date }: { date: string }) {
             {todaySets.length} sets · {fmtCompact(volume)} volume
           </Muted>
         </Row>
-        {todaySets.length === 0 ? <Empty text="No sets logged for this day." icon="barbell-outline" /> : null}
+        {todaySets.length === 0 ? <Empty text="No sets logged for this day" icon="barbell-outline" /> : null}
         {todaySets.map((s, i) => {
           const best = prs.get(s.exercise_name.trim().toLowerCase());
           const isBest = best?.id === s.id;
@@ -158,7 +159,7 @@ function Training({ date }: { date: string }) {
               {i > 0 ? <Divider /> : null}
               <Row>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '700' }}>
+                  <Text style={{ color: c.text, fontWeight: '500' }}>
                     {s.exercise_name} {isBest ? <Text style={{ color: c.warn }}> PR</Text> : null}
                   </Text>
                   <Muted>
@@ -254,10 +255,10 @@ function Sleep({ date }: { date: string }) {
     <>
       {cur ? (
         <Card>
-          <Row gap={10}>
-            <Text style={{ fontSize: 22 }}>😴</Text>
+          <Row gap={12}>
+            <Ionicons name="moon-outline" size={18} color={c.muted} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>
+              <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>
                 {Number(cur.sleep_hours)} h slept{cur.sleep_start_time ? ` · bed ${fmt12(cur.sleep_start_time.slice(0, 5))}` : ''}
               </Text>
               <Muted>Logged for {prettyDate(date)}. Saving again replaces it.</Muted>
@@ -268,7 +269,7 @@ function Sleep({ date }: { date: string }) {
       <Card>
         <H2>Log sleep</H2>
         <Muted>Log against the day you woke up. Pick bed and wake times and I'll work out the hours.</Muted>
-        <Row gap={10}>
+        <Row gap={12}>
           <TimeField
             label="Bedtime"
             placeholder="Set"
@@ -291,7 +292,7 @@ function Sleep({ date }: { date: string }) {
           />
         </Row>
         <Field label="Hours slept" value={hours} onChangeText={setHours} keyboardType="decimal-pad" placeholder="7.5" />
-        <Row gap={6} style={{ flexWrap: 'wrap' }}>
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
           {['6', '7', '7.5', '8'].map((h) => (
             <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />
           ))}

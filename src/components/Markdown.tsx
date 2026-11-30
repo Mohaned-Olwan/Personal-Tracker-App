@@ -39,14 +39,14 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
       const dataRows = body.length ? body : [head];
       const headers = body.length ? head : [];
       blocks.push(
-        <View key={key++} style={{ gap: 6 }}>
+        <View key={key++} style={{ gap: 8 }}>
           {dataRows.map((r, ri) => (
-            <View key={ri} style={{ backgroundColor: c.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, gap: 3 }}>
-              <Text style={[base, { fontWeight: '800' }]}>{inline(r[0] ?? '', fg, c.card)}</Text>
+            <View key={ri} style={{ backgroundColor: c.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 4 }}>
+              <Text style={[base, { fontWeight: '600' }]}>{inline(r[0] ?? '', fg, c.card)}</Text>
               {r.slice(1).map((cell, ci) =>
                 cell && cell !== '-' && cell !== '—' ? (
                   <Text key={ci} style={[base, { fontSize: size - 1 }]}>
-                    {headers[ci + 1] ? <Text style={{ color: c.muted, fontWeight: '700' }}>{stripMd(headers[ci + 1])}: </Text> : null}
+                    {headers[ci + 1] ? <Text style={{ color: c.muted, fontWeight: '500' }}>{stripMd(headers[ci + 1])}: </Text> : null}
                     {inline(cell, fg, c.card)}
                   </Text>
                 ) : null,
@@ -63,7 +63,7 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
     if (h) {
       const lvl = h[1].length;
       blocks.push(
-        <Text key={key++} style={[base, { fontWeight: '800', fontSize: size + (lvl <= 2 ? 3 : 1), marginTop: 4 }]}>
+        <Text key={key++} style={[base, { fontWeight: '600', fontSize: size + (lvl <= 2 ? 3 : 1), marginTop: 4 }]}>
           {inline(h[2], fg, c.cardAlt)}
         </Text>,
       );
@@ -78,7 +78,7 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
       const indent = line.length - line.trimStart().length > 1 ? 14 : 0;
       blocks.push(
         <View key={key++} style={{ flexDirection: 'row', gap: 8, paddingLeft: indent }}>
-          <Text style={[base, { minWidth: 16, color: c.accent, fontWeight: '800' }]}>{bullet}</Text>
+          <Text style={[base, { minWidth: 16, color: c.accent, fontWeight: '600' }]}>{bullet}</Text>
           <Text style={[base, { flex: 1 }]}>{inline(li[2], fg, c.cardAlt)}</Text>
         </View>,
       );
@@ -95,7 +95,7 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
     i++;
   }
 
-  return <View style={{ gap: 6 }}>{blocks}</View>;
+  return <View style={{ gap: 8 }}>{blocks}</View>;
 }
 
 const stripMd = (x: string) => x.replace(/[*_`]/g, '');
@@ -110,9 +110,9 @@ function inline(s: string, color: string, codeBg: string): React.ReactNode[] {
   while ((m = re.exec(s))) {
     if (m.index > last) out.push(s.slice(last, m.index));
     const tok = m[0];
-    if (tok.startsWith('**') || tok.startsWith('__')) out.push(<Text key={k++} style={{ fontWeight: '800', color }}>{tok.slice(2, -2)}</Text>);
+    if (tok.startsWith('**') || tok.startsWith('__')) out.push(<Text key={k++} style={{ fontWeight: '600', color }}>{tok.slice(2, -2)}</Text>);
     else if (tok.startsWith('`')) out.push(<Text key={k++} style={{ fontFamily: 'monospace', backgroundColor: codeBg }}>{tok.slice(1, -1)}</Text>);
-    else out.push(<Text key={k++} style={{ fontStyle: 'italic' }}>{tok.slice(1, -1)}</Text>);
+    else out.push(<Text key={k++} style={{ fontWeight: '500' }}>{tok.slice(1, -1)}</Text>);
     last = m.index + tok.length;
   }
   if (last < s.length) out.push(s.slice(last));

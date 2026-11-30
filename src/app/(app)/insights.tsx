@@ -159,7 +159,7 @@ export default function Insights() {
             </Row>
           ))}
           {on('coach') ? (
-            <Text onPress={() => router.push({ pathname: '/coach', params: { q: `Review my last ${range} days and give me the 3 most important fixes.` } } as never)} style={{ color: c.accent, fontWeight: '800' }}>
+            <Text onPress={() => router.push({ pathname: '/coach', params: { q: `Review my last ${range} days and give me the 3 most important fixes.` } } as never)} style={{ color: c.accent, fontWeight: '600' }}>
               Ask Kai for a full review →
             </Text>
           ) : null}
@@ -182,7 +182,7 @@ export default function Insights() {
         <Card>
           <Row style={{ justifyContent: 'space-between' }}>
             <H2>Weight</H2>
-            <Text style={{ color: c.text, fontWeight: '800' }}>
+            <Text style={{ color: c.text, fontWeight: '600' }}>
               {wVals[wVals.length - 1].toFixed(1)} kg
               {wVals.length > 1 ? (
                 <Text style={{ color: wVals[wVals.length - 1] <= wVals[0] ? c.accent : c.warn }}>
@@ -266,11 +266,11 @@ export default function Insights() {
 function Gauge({ label, v, color, sub }: { label: string; v: number; color: string; sub?: string }) {
   const c = useTheme();
   return (
-    <View style={{ alignItems: 'center', gap: 6, width: 92 }}>
+    <View style={{ alignItems: 'center', gap: 8, width: 92 }}>
       <ProgressRing size={74} stroke={8} progress={v} color={color} track={tint(color, 0.15)}>
-        <Text style={{ color: c.text, fontWeight: '900' }}>{Math.round(Math.min(1, v) * 100)}%</Text>
+        <Text style={{ color: c.text, fontWeight: '600' }}>{Math.round(Math.min(1, v) * 100)}%</Text>
       </ProgressRing>
-      <Text style={{ color: c.muted, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{sub ?? label}</Text>
+      <Text style={{ color: c.muted, fontSize: 12, fontWeight: '500', textAlign: 'center' }}>{sub ?? label}</Text>
       {sub ? <Text style={{ color: c.muted, fontSize: 11 }}>{label}</Text> : null}
     </View>
   );
@@ -280,7 +280,7 @@ function Big({ label, v, color }: { label: string; v: number; color: string }) {
   const c = useTheme();
   return (
     <View>
-      <Text style={{ color, fontSize: 30, fontWeight: '900' }}>{v}</Text>
+      <Text style={{ color, fontSize: 30, fontWeight: '500' }}>{v}</Text>
       <Text style={{ color: c.muted, fontSize: 12 }}>{label}</Text>
     </View>
   );

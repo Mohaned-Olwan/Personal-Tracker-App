@@ -55,6 +55,7 @@ export type Profile = {
   notif_tasks: boolean;
   notif_habits: boolean;
   notif_meds: boolean;
+  glass_effect: boolean;
 };
 
 /** Targets count as "set" once Kai or the user has saved a plan. */
@@ -250,12 +251,22 @@ export type FinanceRow = {
   created_at: string;
 };
 
+export type ChecklistItem = { id: string; text: string; done: boolean };
 export type Note = {
   id: string;
   note_subject: string;
   note: string;
   date_created: string;
   last_modified: string;
+  // Keep-style
+  is_checklist: boolean;
+  checklist: ChecklistItem[];
+  is_pinned: boolean;
+  is_archived: boolean;
+  color: string;
+  labels: string[];
+  reminder_at: string | null;
+  deleted_at: string | null;
 };
 
 export type WaterLog = { id: string; log_date: string; amount_ml: number; created_at: string };

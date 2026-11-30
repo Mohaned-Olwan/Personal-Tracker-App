@@ -118,7 +118,7 @@ function Finance() {
           { value: 'all', label: 'All' },
         ]}
       />
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Income" value={fmtMoney(totalIn)} icon="arrow-down-circle-outline" tone="good" />
         <Stat label="Expenses" value={fmtMoney(totalOut)} icon="arrow-up-circle-outline" tone="bad" />
         <Stat label="Net balance" value={fmtMoney(net)} icon="wallet-outline" tone={net >= 0 ? 'good' : 'bad'} />
@@ -127,7 +127,7 @@ function Finance() {
       <Card>
         <H2>Add entry</H2>
         <DateStepper date={date} onChange={setDate} />
-        <Row gap={10}>
+        <Row gap={12}>
           <Field containerStyle={{ flex: 1 }} label="Income" value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
           <Field containerStyle={{ flex: 1 }} label="Expenses" value={expenses} onChangeText={setExpenses} keyboardType="decimal-pad" placeholder="0" />
         </Row>
@@ -137,18 +137,18 @@ function Finance() {
 
       <Card>
         <H2>Entries</H2>
-        {rows.length === 0 ? <Empty text="No entries in this period." icon="cash-outline" /> : null}
+        {rows.length === 0 ? <Empty text="No entries in this period" icon="cash-outline" /> : null}
         {rows.map((r, i) => (
           <View key={r.id}>
             {i > 0 ? <Divider /> : null}
             <Row>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '700' }}>{r.note || (r.income ? 'Income' : 'Expense')}</Text>
+                <Text style={{ color: c.text, fontWeight: '500' }}>{r.note || (r.income ? 'Income' : 'Expense')}</Text>
                 <Muted>{prettyDate(r.log_date)}</Muted>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                {r.income ? <Text style={{ color: c.accent, fontWeight: '800' }}>+{fmtMoney(r.income)}</Text> : null}
-                {r.expenses ? <Text style={{ color: c.danger, fontWeight: '800' }}>-{fmtMoney(r.expenses)}</Text> : null}
+                {r.income ? <Text style={{ color: c.accent, fontWeight: '600' }}>+{fmtMoney(r.income)}</Text> : null}
+                {r.expenses ? <Text style={{ color: c.danger, fontWeight: '600' }}>-{fmtMoney(r.expenses)}</Text> : null}
               </View>
               <IconBtn name="trash-outline" color={c.danger} onPress={() => remove(r)} label="Delete entry" />
             </Row>
@@ -215,7 +215,7 @@ function Debts() {
     setDebts((ds) => ds.map((x) => (x.id === d.id ? { ...x, is_settled } : x)));
     const { error } = await supabase.from('debts').update({ is_settled, settled_at: is_settled ? new Date().toISOString() : null }).eq('id', d.id);
     if (error) return notify('Failed', error.message);
-    if (is_settled) toast('Settled ✓', { icon: 'checkmark-done' });
+    if (is_settled) toast('Settled', { icon: 'checkmark-done' });
   };
   const remove = async (d: Debt) => {
     if (!(await confirmAsync(`Delete this debt with ${d.person}?`))) return;
@@ -237,7 +237,7 @@ function Debts() {
 
   return (
     <>
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Owed to me" value={fmtMoney(owedToMe)} icon="arrow-down-circle-outline" tone="good" />
         <Stat label="I owe" value={fmtMoney(iOwe)} icon="arrow-up-circle-outline" tone={iOwe ? 'bad' : 'neutral'} />
         <Stat label="Net" value={fmtMoney(owedToMe - iOwe)} icon="swap-horizontal-outline" tone={owedToMe - iOwe >= 0 ? 'good' : 'bad'} />
@@ -248,8 +248,8 @@ function Debts() {
           <H2>By person</H2>
           {[...people.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([name, v]) => (
             <Row key={name} style={{ justifyContent: 'space-between' }}>
-              <Text style={{ color: c.text, fontWeight: '700' }}>{name}</Text>
-              <Text style={{ color: v >= 0 ? c.accent : c.danger, fontWeight: '800' }}>
+              <Text style={{ color: c.text, fontWeight: '500' }}>{name}</Text>
+              <Text style={{ color: v >= 0 ? c.accent : c.danger, fontWeight: '600' }}>
                 {v >= 0 ? `owes you ${fmtMoney(v)}` : `you owe ${fmtMoney(-v)}`}
               </Text>
             </Row>
@@ -267,14 +267,14 @@ function Debts() {
             { value: 'i_owe', label: 'I owe someone' },
           ]}
         />
-        <Row gap={10}>
+        <Row gap={12}>
           <Field containerStyle={{ flex: 1.4 }} label="Person" value={person} onChangeText={setPerson} placeholder="Name" autoCapitalize="words" />
           <Field containerStyle={{ flex: 1 }} label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
         </Row>
         {people.size ? (
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[...people.keys()].slice(0, 8).map((n) => (
-              <Pressable key={n} onPress={() => setPerson(n)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: c.cardAlt }}>
+              <Pressable key={n} onPress={() => setPerson(n)} style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 8, backgroundColor: c.cardAlt }}>
                 <Text style={{ color: c.text, fontSize: 12, fontWeight: '600' }}>{n}</Text>
               </Pressable>
             ))}
@@ -292,7 +292,7 @@ function Debts() {
         <Row style={{ justifyContent: 'space-between' }}>
           <H2>Debts</H2>
           <Pressable onPress={() => setShowSettled(!showSettled)}>
-            <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13 }}>{showSettled ? 'Hide settled' : 'Show settled'}</Text>
+            <Text style={{ color: c.accent, fontWeight: '500', fontSize: 13 }}>{showSettled ? 'Hide settled' : 'Show settled'}</Text>
           </Pressable>
         </Row>
         {list.length === 0 ? <Empty text="No open debts. Clean slate." icon="happy-outline" /> : null}
@@ -303,12 +303,12 @@ function Debts() {
           return (
             <View key={d.id}>
               {i > 0 ? <Divider /> : null}
-              <Row gap={10} style={{ opacity: d.is_settled ? 0.5 : 1 }}>
+              <Row gap={12} style={{ opacity: d.is_settled ? 0.5 : 1 }}>
                 <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: tint(col, 0.15), alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={mine ? 'arrow-down' : 'arrow-up'} size={17} color={col} />
                 </View>
                 <Pressable onPress={() => edit(d)} style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '800', textDecorationLine: d.is_settled ? 'line-through' : 'none' }}>
+                  <Text style={{ color: c.text, fontWeight: '600', textDecorationLine: d.is_settled ? 'line-through' : 'none' }}>
                     {mine ? `${d.person} owes you` : `You owe ${d.person}`}
                   </Text>
                   <Muted>
@@ -316,7 +316,7 @@ function Debts() {
                     {d.due_date ? `${late ? 'overdue · ' : 'by '}${prettyDate(d.due_date)}` : prettyDate(d.created_at.slice(0, 10))}
                   </Muted>
                 </Pressable>
-                <Text style={{ color: col, fontWeight: '900' }}>{fmtMoney(Number(d.amount))}</Text>
+                <Text style={{ color: col, fontWeight: '600' }}>{fmtMoney(Number(d.amount))}</Text>
                 <IconBtn name={d.is_settled ? 'arrow-undo-outline' : 'checkmark-done-outline'} color={c.accent} onPress={() => settle(d)} label="Settle" />
                 <IconBtn name="trash-outline" color={c.danger} onPress={() => remove(d)} label="Delete" />
               </Row>

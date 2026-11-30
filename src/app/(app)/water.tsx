@@ -47,7 +47,7 @@ export default function Water() {
       return notify('Could not log', error.message);
     }
     const after = total + ml;
-    toast(after >= goal && total < goal ? 'Goal hit! 💧 Well done' : `+${ml} ml`, { icon: 'water' });
+    toast(after >= goal && total < goal ? 'Water goal reached' : `+${ml} ml`, { icon: 'water' });
     reload();
   };
   const remove = async (l: WaterLog) => {
@@ -76,10 +76,10 @@ export default function Water() {
         <Glass pct={pct} />
         <View style={{ alignItems: 'center' }}>
           <Row gap={4} style={{ alignItems: 'flex-end' }}>
-            <CountUp value={total / 1000} decimals={2} style={{ color: c.text, fontSize: 36, fontWeight: '900' }} />
-            <Text style={{ color: c.muted, fontSize: 16, marginBottom: 6 }}> / {(goal / 1000).toFixed(1)} L</Text>
+            <CountUp value={total / 1000} decimals={2} style={{ color: c.text, fontSize: 36, fontWeight: '500' }} />
+            <Text style={{ color: c.muted, fontSize: 16, marginBottom: 8 }}> / {(goal / 1000).toFixed(1)} L</Text>
           </Row>
-          <Muted>{total >= goal ? 'Goal reached today 🎉' : `${Math.max(0, goal - total)} ml to go`}{streak ? ` · ${streak}-day streak` : ''}</Muted>
+          <Muted>{total >= goal ? 'Goal reached today' : `${Math.max(0, goal - total)} ml to go`}{streak ? ` · ${streak}-day streak` : ''}</Muted>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
           {AMOUNTS.map((a) => (
@@ -93,11 +93,11 @@ export default function Water() {
               })}
             >
               <Ionicons name={a >= 500 ? 'water' : 'water-outline'} size={18} color={BLUE} />
-              <Text style={{ color: c.text, fontWeight: '800', marginTop: 2 }}>{a} ml</Text>
+              <Text style={{ color: c.text, fontWeight: '600', marginTop: 2 }}>{a} ml</Text>
             </Pressable>
           ))}
         </View>
-        <Row gap={10} style={{ alignSelf: 'stretch' }}>
+        <Row gap={12} style={{ alignSelf: 'stretch' }}>
           <Field containerStyle={{ flex: 1 }} value={custom} onChangeText={setCustom} keyboardType="number-pad" placeholder="Custom ml" returnKeyType="done" onSubmitEditing={() => { add(Math.round(num(custom))); setCustom(''); }} />
           <Btn title="Add" icon="add" onPress={() => { add(Math.round(num(custom))); setCustom(''); }} />
         </Row>
@@ -111,7 +111,7 @@ export default function Water() {
               {i > 0 ? <Divider /> : null}
               <Row>
                 <Ionicons name="water" size={16} color={BLUE} />
-                <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>{l.amount_ml} ml</Text>
+                <Text style={{ color: c.text, fontWeight: '500', flex: 1 }}>{l.amount_ml} ml</Text>
                 <Muted>{fmt12(new Date(l.created_at).toTimeString().slice(0, 5))}</Muted>
                 <IconBtn name="trash-outline" color={c.danger} onPress={() => remove(l)} label="Remove" />
               </Row>
@@ -145,7 +145,7 @@ function Glass({ pct }: { pct: number }) {
   }, [wave]);
   const H = 170;
   return (
-    <View style={{ width: 120, height: H, borderRadius: 26, borderWidth: 3, borderColor: tint(BLUE, 0.5), overflow: 'hidden', backgroundColor: c.cardAlt, justifyContent: 'flex-end' }}>
+    <View style={{ width: 120, height: H, borderRadius: 24, borderWidth: 3, borderColor: tint(BLUE, 0.5), overflow: 'hidden', backgroundColor: c.cardAlt, justifyContent: 'flex-end' }}>
       <Animated.View style={{ height: v.interpolate({ inputRange: [0, 1], outputRange: [0, H - 6] }), backgroundColor: tint(BLUE, 0.85) }}>
         <Animated.View
           style={{
@@ -155,7 +155,7 @@ function Glass({ pct }: { pct: number }) {
         />
       </Animated.View>
       <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: pct > 0.5 ? '#fff' : c.text, fontWeight: '900', fontSize: 22 }}>{Math.round(pct * 100)}%</Text>
+        <Text style={{ color: pct > 0.5 ? '#fff' : c.text, fontWeight: '500', fontSize: 22 }}>{Math.round(pct * 100)}%</Text>
       </View>
     </View>
   );

@@ -191,6 +191,16 @@ Deno.serve(async (req) => {
       }
     }
 
+    // --- note reminders (Keep-style) ---
+    if (on("notes")) {
+      const { data: ns } = await sb.from("notes").select("id,note_subject,note,checklist").eq("user_id", p.user_id).is("deleted_at", null)
+        .gt("reminder_at", new Date(now.getTime() - WINDOW_MIN * 60_000).toISOString()).lte("reminder_at", now.toISOString());
+      for (const n of ns ?? []) {
+        const title = n.note_subject || (n.note ?? "").split("\n")[0].slice(0, 60) || n.checklist?.[0]?.text || "Note reminder";
+        due.push({ slot: `note:${n.id}:${ymd}`, title, body: "Tap to open the note", url: "/notes" });
+      }
+    }
+
     for (const n of due) {
       // claim the slot first — if it already exists, another run sent it
       const { data: claimed } = await sb.from("notification_log")

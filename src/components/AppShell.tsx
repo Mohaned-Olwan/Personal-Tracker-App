@@ -195,25 +195,25 @@ function SidebarContent({
     <View style={{ flex: 1, paddingTop: insetsTop + 14 }}>
       <View style={styles.brand}>
         <View style={[styles.brandMark, { backgroundColor: c.accent }]}>
-          <Text style={{ color: c.accentText, fontWeight: '900', fontSize: 18 }}>K</Text>
+          <Text style={{ color: c.accentText, fontWeight: '600', fontSize: 18 }}>K</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>Kai</Text>
-          <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>Your life, on track</Text>
+          <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>Kai</Text>
+          <Text style={{ color: c.muted, fontSize: 11, fontWeight: '500' }}>Your life, on track</Text>
           <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
             {profile?.name ?? ''}
           </Text>
         </View>
       </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: 16 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 16 }}>
         {sections.map((s) => (
-          <View key={s.label} style={{ marginTop: 14 }}>
+          <View key={s.label} style={{ marginTop: 16 }}>
             <Text style={[styles.section, { color: c.muted }]}>{s.label}</Text>
             {s.items.map(row)}
           </View>
         ))}
       </ScrollView>
-      <View style={{ padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>{row(SETTINGS_ITEM)}</View>
+      <View style={{ padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>{row(SETTINGS_ITEM)}</View>
     </View>
   );
 }
@@ -253,7 +253,7 @@ function MenuGlyph({ color }: { color: string }) {
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
   menuBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '800', letterSpacing: -0.4, flex: 1 },
+  title: { fontSize: 22, fontWeight: '500', flex: 1 },
   panel: {
     position: 'absolute',
     top: 0,
@@ -265,8 +265,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   pinned: { width: 260, borderRightWidth: 1 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18 },
-  brandMark: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  section: { fontSize: 11, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', marginLeft: 12, marginBottom: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
+  brandMark: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  section: { fontSize: 11, fontWeight: '600', marginLeft: 12, marginBottom: 8 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12 },
 });

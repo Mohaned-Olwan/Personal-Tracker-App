@@ -77,7 +77,7 @@ export default function Coach() {
       ]);
       setMessages((m) => [...m, { role: 'assistant', content: reply || '(no reply)' }]);
     } catch (e: any) {
-      setMessages((m) => [...m, { role: 'assistant', content: `⚠️ ${e?.message ?? e}` }]);
+      setMessages((m) => [...m, { role: 'assistant', content: `Couldn't answer: ${e?.message ?? e}` }]);
     } finally {
       setBusy(false);
     }
@@ -108,14 +108,14 @@ export default function Coach() {
       <View style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
       <ScrollView
         ref={scroll as never}
-        contentContainerStyle={{ padding: 16, gap: 10, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 }}
+        contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
         {messages.length === 0 ? (
           <View style={{ gap: 12, paddingTop: 8 }}>
-            <Row gap={10}>
+            <Row gap={12}>
               <Ionicons name="sparkles" size={20} color={c.accent} />
-              <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Hey{firstName ? ` ${firstName}` : ''}, I'm Kai.</Text>
+              <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>Hey{firstName ? ` ${firstName}` : ''}, I'm Kai.</Text>
             </Row>
             <Muted>
               I'm your life coach. I can see what you log here: tasks, habits, health, money and more. I can plan your day,
@@ -131,7 +131,7 @@ export default function Coach() {
           <ChatBubble key={i} role={m.role} content={m.content} />
         ))}
         {busy ? (
-          <Row gap={8} style={{ paddingVertical: 6 }}>
+          <Row gap={8} style={{ paddingVertical: 8 }}>
             <ActivityIndicator color={c.accent} />
             <Muted>Kai is thinking…</Muted>
           </Row>
@@ -139,12 +139,12 @@ export default function Coach() {
       </ScrollView>
 
       <View style={{ borderTopWidth: 1, borderColor: c.border, backgroundColor: c.bg }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 10 }} keyboardShouldPersistTaps="handled">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 12 }} keyboardShouldPersistTaps="handled">
           {CHIPS.map((q) => (
             <Chip key={q} label={q} onPress={() => send(q)} />
           ))}
         </ScrollView>
-        <Row style={{ paddingHorizontal: 10, paddingBottom: 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+        <Row style={{ paddingHorizontal: 12, paddingBottom: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -163,9 +163,9 @@ export default function Coach() {
               backgroundColor: c.input,
               borderColor: c.border,
               borderWidth: 1,
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              paddingVertical: 11,
+              borderRadius: 12,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
               fontSize: 15,
               maxHeight: 120,
             }}
@@ -174,9 +174,9 @@ export default function Coach() {
             onPress={() => send(input)}
             disabled={busy || !input.trim()}
             style={{
-              width: 46,
-              height: 46,
-              borderRadius: 14,
+              width: 48,
+              height: 48,
+              borderRadius: 12,
               backgroundColor: c.accent,
               alignItems: 'center',
               justifyContent: 'center',

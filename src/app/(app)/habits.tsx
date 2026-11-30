@@ -98,7 +98,7 @@ export default function Habits() {
     const { id: _id, ...row } = next;
     const { error } = await supabase.from('habit_logs').upsert({ ...row, user_id: uid }, { onConflict: 'habit_id,log_date' });
     if (error) return notify('Save failed', error.message);
-    if (next.completed && !cur?.completed) toast(`${h.habit_name} done 🔥`, { icon: 'flame' });
+    if (next.completed && !cur?.completed) toast(`${h.habit_name} done`, { icon: 'flame' });
     else if (patch.note !== undefined) toast('Note saved', { icon: 'document-text' });
     // refresh streak numbers from the view
     supabase.from('habit_streaks').select('*').then(({ data }) => data && setStreaks(data as HabitStreak[]));
@@ -119,16 +119,16 @@ export default function Habits() {
     const { id: _id, ...row } = next;
     const { error } = await supabase.from('habit_stop_logs').upsert({ ...row, user_id: uid }, { onConflict: 'habit_id,log_date' });
     if (error) notify('Save failed', error.message);
-    else toast(next.stayed_clean ? 'Clean day logged 💪' : 'Slip logged. Reset and go again.', { icon: next.stayed_clean ? 'shield-checkmark' : 'refresh' });
+    else toast(next.stayed_clean ? 'Clean day logged' : 'Slip logged, start again today', { icon: next.stayed_clean ? 'shield-checkmark' : 'refresh' });
   };
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
       {/* Week rings */}
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: 8 }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <IconBtn name="chevron-back" color={c.text} onPress={() => setDate(addDays(date, -7))} />
-          <Text style={{ color: c.text, fontWeight: '800' }}>{prettyDate(date)}</Text>
+          <Text style={{ color: c.text, fontWeight: '600' }}>{prettyDate(date)}</Text>
           <IconBtn name="chevron-forward" color={c.text} onPress={() => setDate(addDays(date, 7) > t ? t : addDays(date, 7))} />
         </Row>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -165,17 +165,17 @@ export default function Habits() {
         return (
           <Card key={h.id} style={{ gap: 12 }}>
             <Row gap={12}>
-              <Pressable onPress={() => setEditing(h)} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setEditing(h)} style={{ width: 44, height: 44, borderRadius: 21, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={h.icon as IconName} size={21} color={h.color} />
               </Pressable>
               <Pressable onPress={() => setEditing(h)} style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }} numberOfLines={1}>{h.habit_name}</Text>
+                <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }} numberOfLines={1}>{h.habit_name}</Text>
                 <Text style={{ color: c.muted, fontSize: 12 }}>
                   {h.goal_type === 'count' ? `${Number(l?.count ?? 0)}/${Number(h.target_count ?? 0)} ${h.unit ?? ''} · ` : ''}
                   Streak {s?.current_streak ?? 0} · Best {s?.best_streak ?? 0} · {eff}%
                 </Text>
               </Pressable>
-              <Pressable onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 16, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={l?.note ? 'document-text' : 'document-text-outline'} size={17} color={l?.note ? h.color : c.muted} />
               </Pressable>
               <Pressable
@@ -199,7 +199,7 @@ export default function Habits() {
       })}
 
       {/* Habits to stop */}
-      <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
+      <Row style={{ justifyContent: 'space-between', marginTop: 8 }}>
         <H2>Habits to stop</H2>
         <Btn small title="New" icon="add" variant="secondary" onPress={() => setEditingStop({ color: '#FF5A5F', icon: 'ban' })} />
       </Row>
@@ -217,15 +217,15 @@ export default function Habits() {
         return (
           <Card key={h.id}>
             <Row gap={12}>
-              <Pressable onPress={() => setEditingStop(h)} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: tint(color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setEditingStop(h)} style={{ width: 44, height: 44, borderRadius: 21, backgroundColor: tint(color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={(h.icon ?? 'ban') as IconName} size={21} color={color} />
               </Pressable>
               <Pressable onPress={() => setEditingStop(h)} style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>{h.habit_name}</Text>
+                <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>{h.habit_name}</Text>
                 <Text style={{ color: c.muted, fontSize: 12 }}>{h.goal_days ? `Goal ${h.goal_days} days clean` : 'No goal set'}</Text>
               </Pressable>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ color: c.text, fontSize: 24, fontWeight: '800' }}>{streak}</Text>
+                <Text style={{ color: c.text, fontSize: 24, fontWeight: '500' }}>{streak}</Text>
                 <Text style={{ color: c.muted, fontSize: 11 }}>days clean</Text>
               </View>
             </Row>
@@ -244,14 +244,14 @@ export default function Habits() {
                   <Muted>Slips on {prettyDate(date)}</Muted>
                   <Row gap={4}>
                     <IconBtn name="remove-circle-outline" color={c.text} onPress={() => saveStopLog(h, { slip_count: Math.max(0, (log?.slip_count ?? 1) - 1), stayed_clean: (log?.slip_count ?? 1) - 1 <= 0 })} />
-                    <Text style={{ color: c.text, fontWeight: '800', fontSize: 18, minWidth: 24, textAlign: 'center' }}>{log?.slip_count ?? 0}</Text>
+                    <Text style={{ color: c.text, fontWeight: '600', fontSize: 18, minWidth: 24, textAlign: 'center' }}>{log?.slip_count ?? 0}</Text>
                     <IconBtn name="add-circle-outline" color={c.text} onPress={() => saveStopLog(h, { slip_count: (log?.slip_count ?? 0) + 1 })} />
                   </Row>
                 </Row>
                 <TriggerNote initial={log?.trigger_note ?? ''} onSave={(note) => saveStopLog(h, { trigger_note: note || null })} />
               </>
             ) : null}
-            <Row gap={3}>
+            <Row gap={4}>
               {lastNDays(30, t).map((d) => {
                 const sl = stopLogs.find((x) => x.habit_id === h.id && x.log_date === d);
                 const bg = !sl ? c.cardAlt : sl.stayed_clean ? tint(c.accent, 0.7) : color;
@@ -297,9 +297,9 @@ function HeatGrid({ start, end, color, isOn }: { start: string; end: string; col
   const cols: string[][] = [];
   for (let w = 0; w <= GRID_WEEKS; w++) cols.push(Array.from({ length: 7 }, (_, i) => addDays(monday, w * 7 + i)));
   return (
-    <View style={{ flexDirection: 'row', gap: 3 }}>
+    <View style={{ flexDirection: 'row', gap: 4 }}>
       {cols.map((col, ci) => (
-        <View key={ci} style={{ flex: 1, gap: 3 }}>
+        <View key={ci} style={{ flex: 1, gap: 4 }}>
           {col.map((d) => (
             <View
               key={d}
@@ -319,8 +319,8 @@ function HeatGrid({ start, end, color, isOn }: { start: string; end: string; col
 function Toggle({ label, active, color, onPress }: { label: string; active: boolean; color: string; onPress: () => void }) {
   const c = useTheme();
   return (
-    <Pressable onPress={onPress} style={{ flex: 1, paddingVertical: 11, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: active ? color : c.border, backgroundColor: active ? tint(color, 0.15) : c.cardAlt }}>
-      <Text style={{ color: active ? color : c.text, fontWeight: '800' }}>{label}</Text>
+    <Pressable onPress={onPress} style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: active ? color : c.border, backgroundColor: active ? tint(color, 0.15) : c.cardAlt }}>
+      <Text style={{ color: active ? color : c.text, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -344,7 +344,7 @@ function Sheet({ visible, onClose, title, children }: { visible: boolean; onClos
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
         <View style={{ backgroundColor: solid(c), borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%', width: '100%', maxWidth: 760, alignSelf: 'center', borderWidth: 1, borderColor: c.border }}>
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
             <Row style={{ justifyContent: 'space-between' }}>
               <H2>{title}</H2>
               <IconBtn name="close" onPress={onClose} color={c.text} label="Close" />
@@ -362,9 +362,9 @@ function IconColorPicker({ icons, icon, setIcon, color, setColor }: { icons: Ico
   return (
     <>
       <Label>Colour</Label>
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         {HABIT_COLORS.map((col) => (
-          <Pressable key={col} onPress={() => setColor(col)} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: col, borderWidth: 3, borderColor: color === col ? c.text : 'transparent' }} />
+          <Pressable key={col} onPress={() => setColor(col)} style={{ width: 36, height: 36, borderRadius: 17, backgroundColor: col, borderWidth: 3, borderColor: color === col ? c.text : 'transparent' }} />
         ))}
       </Row>
       <Label>Icon</Label>
@@ -442,24 +442,24 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
       <Label>Type</Label>
       <Segmented<'check' | 'count'> value={type} onChange={setType} options={[{ value: 'check', label: 'Yes / No' }, { value: 'count', label: 'Count / measure' }]} />
       {type === 'count' ? (
-        <Row gap={10}>
+        <Row gap={12}>
           <Field containerStyle={{ flex: 1 }} label="Daily target" value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="10000" />
           <Field containerStyle={{ flex: 1 }} label="Unit" value={unit} onChangeText={setUnit} placeholder="steps" />
         </Row>
       ) : null}
       <Label>Timed habit</Label>
-      <Pressable onPress={() => setTimed(!timed)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Pressable onPress={() => setTimed(!timed)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Check checked={timed} onPress={() => setTimed(!timed)} color={color} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontWeight: '700' }}>Ring an alarm every day</Text>
-          <Muted>For habits with a set time, like gym at 6 PM or reading at 10 PM.</Muted>
+          <Text style={{ color: c.text, fontWeight: '500' }}>Ring an alarm every day</Text>
+          <Muted>For habits with a set time, like gym at 6 PM or reading at 10 PM</Muted>
         </View>
       </Pressable>
       {timed ? (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           <TimeField label="Daily time" value={time} onChange={setTime} defaultValue="18:00" />
           <Label>Heads-up before</Label>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[0, 5, 10, 15, 30, 60].map((m) => (
               <Chip key={m} label={m ? `${m} min before` : 'No heads-up'} active={offset === m} onPress={() => setOffset(m)} />
             ))}
@@ -527,7 +527,7 @@ function CountModal({ habit, current, onClose, onSave }: { habit: Habit | null; 
   const quick = target >= 1000 ? [1000, 2500, 5000] : [1, 2, 5];
   return (
     <Sheet visible onClose={onClose} title={habit.habit_name}>
-      <Text style={{ color: c.text, fontSize: 32, fontWeight: '800', textAlign: 'center' }}>
+      <Text style={{ color: c.text, fontSize: 32, fontWeight: '500', textAlign: 'center' }}>
         {num(v) || 0}
         <Text style={{ color: c.muted, fontSize: 18 }}> / {target} {habit.unit ?? ''}</Text>
       </Text>
@@ -557,7 +557,7 @@ function NoteModal({ habit, date, initial, history, onClose, onSave }: { habit: 
         <View key={l.log_date} style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ width: 4, borderRadius: 2, backgroundColor: habit.color }} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>{prettyDate(l.log_date)}</Text>
+            <Text style={{ color: c.muted, fontSize: 12, fontWeight: '500' }}>{prettyDate(l.log_date)}</Text>
             <Text style={{ color: c.text, lineHeight: 20 }}>{l.note}</Text>
           </View>
         </View>

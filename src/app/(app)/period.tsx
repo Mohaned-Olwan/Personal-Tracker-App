@@ -60,7 +60,7 @@ export default function Period() {
   const startOn = async (d: string) => {
     const { error } = await supabase.from('period_cycles').upsert({ user_id: uid, start_date: d, end_date: null }, { onConflict: 'user_id,start_date' });
     if (error) return notify('Could not save', error.message);
-    toast('Period logged 🌸', { icon: 'flower' });
+    toast('Period logged', { icon: 'flower' });
     reload();
   };
   const endOn = async (cy: PeriodCycle, d: string) => {
@@ -88,18 +88,18 @@ export default function Period() {
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
       {/* Hero */}
-      <View style={{ borderRadius: 24, padding: 20, gap: 14, backgroundColor: tint(CYCLE_COLORS.period, c.dark ? 0.16 : 0.1), borderWidth: 1, borderColor: tint(CYCLE_COLORS.period, 0.35) }}>
+      <View style={{ borderRadius: 24, padding: 20, gap: 16, backgroundColor: tint(CYCLE_COLORS.period, c.dark ? 0.16 : 0.1), borderWidth: 1, borderColor: tint(CYCLE_COLORS.period, 0.35) }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ flex: 1, gap: 2 }}>
             {info.phase ? (
-              <Text style={{ color: CYCLE_COLORS.period, fontWeight: '800', fontSize: 12, letterSpacing: 1, textTransform: 'uppercase' }}>
+              <Text style={{ color: CYCLE_COLORS.period, fontWeight: '600', fontSize: 12 }}>
                 {info.phase} phase · cycle day {info.cycleDay}
               </Text>
             ) : null}
-            <Text style={{ color: c.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 }}>{big}</Text>
+            <Text style={{ color: c.text, fontSize: 28, fontWeight: '500' }}>{big}</Text>
             <Text style={{ color: c.muted, fontSize: 15 }}>{line}</Text>
           </View>
-          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: CYCLE_COLORS.period, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 56, height: 56, borderRadius: 27, backgroundColor: CYCLE_COLORS.period, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="water" size={26} color="#fff" />
           </View>
         </Row>
@@ -122,14 +122,14 @@ export default function Period() {
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <IconBtn name="chevron-back" color={c.text} onPress={() => setMonth(shiftMonth(month, -1))} />
-          <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>
+          <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>
             {MONTH_NAMES[first.getMonth()]} {first.getFullYear()}
           </Text>
           <IconBtn name="chevron-forward" color={c.text} onPress={() => setMonth(shiftMonth(month, 1))} />
         </Row>
         <View style={{ flexDirection: 'row' }}>
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-            <Text key={i} style={{ flex: 1, textAlign: 'center', color: c.muted, fontSize: 12, fontWeight: '700' }}>{d}</Text>
+            <Text key={i} style={{ flex: 1, textAlign: 'center', color: c.muted, fontSize: 12, fontWeight: '500' }}>{d}</Text>
           ))}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -146,7 +146,7 @@ export default function Period() {
             const border = k === 'predicted' ? CYCLE_COLORS.period : sel ? c.text : isToday ? c.muted : 'transparent';
             const txt = k === 'period' || k === 'ovulation' ? '#fff' : k === 'predicted' ? CYCLE_COLORS.period : c.text;
             return (
-              <Pressable key={d} onPress={() => setSelected(d)} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 3 }}>
+              <Pressable key={d} onPress={() => setSelected(d)} style={{ width: `${100 / 7}%`, aspectRatio: 1, padding: 4 }}>
                 <View
                   style={{
                     flex: 1,
@@ -203,7 +203,7 @@ export default function Period() {
               <Row>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: CYCLE_COLORS.period }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '700' }}>{prettyDate(cy.start_date)}</Text>
+                  <Text style={{ color: c.text, fontWeight: '500' }}>{prettyDate(cy.start_date)}</Text>
                   <Muted>
                     {len ? `${len}-day period` : 'end not logged'}
                     {gap ? ` · ${gap}-day cycle` : ''}
@@ -214,10 +214,10 @@ export default function Period() {
             </View>
           );
         })}
-        {cycles.length === 0 ? <Muted>No periods logged yet.</Muted> : null}
+        {cycles.length === 0 ? <Muted>No periods logged yet</Muted> : null}
       </Card>
 
-      <Muted style={{ textAlign: 'center' }}>Predictions are estimates, not medical advice or contraception.</Muted>
+      <Muted style={{ textAlign: 'center' }}>Predictions are estimates, not medical advice or contraception</Muted>
     </Screen>
   );
 }
@@ -291,7 +291,7 @@ function DayLog({
       </Row>
       <Field value={note} onChangeText={setNote} placeholder="Note (optional)" />
       <Btn title="Save day" onPress={save} loading={busy} variant="secondary" />
-      <Text style={{ color: c.muted, fontSize: 12 }}>Symptoms help the coach spot patterns across your cycle.</Text>
+      <Text style={{ color: c.muted, fontSize: 12 }}>Symptoms help the coach spot patterns across your cycle</Text>
     </Card>
   );
 }
@@ -300,14 +300,14 @@ function PhaseGuide({ phase, cycleDay }: { phase: keyof typeof PHASE_GUIDE; cycl
   const c = useTheme();
   const g = PHASE_GUIDE[phase];
   const section = (icon: React.ComponentProps<typeof Ionicons>['name'], title: string, items: string[]) => (
-    <View style={{ gap: 6 }}>
-      <Row gap={6}>
+    <View style={{ gap: 8 }}>
+      <Row gap={8}>
         <Ionicons name={icon} size={16} color={CYCLE_COLORS.period} />
-        <Text style={{ color: c.text, fontWeight: '800' }}>{title}</Text>
+        <Text style={{ color: c.text, fontWeight: '600' }}>{title}</Text>
       </Row>
       {items.map((t) => (
         <Row key={t} gap={8} style={{ alignItems: 'flex-start' }}>
-          <Text style={{ color: CYCLE_COLORS.period, fontWeight: '900' }}>•</Text>
+          <Text style={{ color: CYCLE_COLORS.period, fontWeight: '600' }}>•</Text>
           <Text style={{ color: c.text, flex: 1, lineHeight: 20 }}>{t}</Text>
         </Row>
       ))}
@@ -344,7 +344,7 @@ function PhaseGuide({ phase, cycleDay }: { phase: keyof typeof PHASE_GUIDE; cycl
 function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   const c = useTheme();
   return (
-    <Row gap={6}>
+    <Row gap={8}>
       <View
         style={{
           width: 12,

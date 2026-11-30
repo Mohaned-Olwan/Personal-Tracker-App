@@ -54,13 +54,7 @@ const EMPTY: Data = {
   prayers: [], sleepLast: null, weights: [], monthNet: 0, debts: [], cycles: [], stops: [], stopLogs: [], upNext: [],
 };
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 5) return 'Up late';
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
+const longDate = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export default function Home() {
   const c = useTheme();
@@ -150,7 +144,7 @@ export default function Home() {
   const coachLine = (() => {
     if (on('meds') && dosesDue.length - dosesTaken > 0) return `${dosesDue.length - dosesTaken} medicine dose${dosesDue.length - dosesTaken > 1 ? 's' : ''} left today. Don't skip those.`;
     if (on('tasks') && doNow) return `${doNow} task${doNow > 1 ? 's are' : ' is'} important and urgent. Start there.`;
-    if (on('nutrition') && !goalsSet) return 'Set your goals so I can unlock Food tracking for you.';
+    if (on('nutrition') && !goalsSet) return 'Set your goals so I can start tracking your food.';
     if (on('water') && d.water < waterGoal * 0.4 && new Date().getHours() >= 13) return "You're behind on water. Have a glass now.";
     if (on('habits') && d.habitsTotal && d.habitsDone < d.habitsTotal) return `${d.habitsTotal - d.habitsDone} habit${d.habitsTotal - d.habitsDone > 1 ? 's' : ''} still open. Small wins compound.`;
     if (score >= 0.99) return 'Everything done. Rest well, you earned it.';
@@ -203,7 +197,7 @@ export default function Home() {
   if (on('nutrition'))
     tiles.push(
       <Tile key="food" icon="restaurant" color={c.accent} title="Food" onPress={() => go('/nutrition')}
-        value={goalsSet ? `${Math.round(d.kcal)}` : 'Locked'} sub={goalsSet ? `of ${calT} kcal · ${Math.round(d.protein)}/${proT} g protein` : 'Set your goals to unlock'}
+        value={goalsSet ? `${Math.round(d.kcal)}` : 'Locked'} sub={goalsSet ? `of ${calT} kcal · ${Math.round(d.protein)}/${proT} g protein` : 'Set your goals first'}
         progress={goalsSet ? d.kcal / calT : undefined} locked={!goalsSet} />,
     );
   if (on('water'))
@@ -250,24 +244,21 @@ export default function Home() {
 
       {/* Hero */}
       <FadeIn>
-        <View style={{ borderRadius: 26, padding: 20, gap: 14, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
-          <View style={{ position: 'absolute', right: -60, top: -60, width: 200, height: 200, borderRadius: 100, backgroundColor: tint(c.accent, 0.08) }} />
+        <View style={{ borderRadius: 16, padding: 20, gap: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.border }}>
           <Row gap={16} style={{ alignItems: 'center' }}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Muted>{prettyDate(t)}</Muted>
-              <Text style={{ color: c.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>
-                {greeting()}, {p.name?.split(' ')[0] ?? 'there'}
-              </Text>
+              <Muted>{p.name?.split(' ')[0] ?? 'Today'}'s day</Muted>
+              <Text style={{ color: c.text, fontSize: 24, fontWeight: '500' }}>{longDate()}</Text>
             </View>
             <ProgressRing size={86} stroke={9} progress={score}>
-              <CountUp value={Math.round(score * 100)} suffix="%" style={{ color: c.text, fontSize: 20, fontWeight: '900' }} />
-              <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>TODAY</Text>
+              <CountUp value={Math.round(score * 100)} suffix="%" style={{ color: c.text, fontSize: 20, fontWeight: '500' }} />
+              <Text style={{ color: c.muted, fontSize: 10, fontWeight: '500' }}>today</Text>
             </ProgressRing>
           </Row>
           {on('coach') ? (
-            <Pressable onPress={() => go('/coach')} style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, backgroundColor: c.accentSoft, opacity: pressed ? 0.8 : 1 })}>
+            <Pressable onPress={() => go('/coach')} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 12, borderRadius: 16, backgroundColor: c.accentSoft, opacity: pressed ? 0.8 : 1 })}>
               <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: c.accentText, fontWeight: '900' }}>K</Text>
+                <Text style={{ color: c.accentText, fontWeight: '600' }}>K</Text>
               </View>
               <Text style={{ color: c.text, flex: 1, fontWeight: '600', lineHeight: 19 }}>{coachLine}</Text>
               <Ionicons name="chevron-forward" size={18} color={c.accent} />
@@ -295,12 +286,12 @@ export default function Home() {
         <Card onPress={() => go('/notifications')}>
           <Row style={{ justifyContent: 'space-between' }}>
             <H2>Up next</H2>
-            <Text style={{ color: c.accent, fontWeight: '700' }}>All</Text>
+            <Text style={{ color: c.accent, fontWeight: '500' }}>All</Text>
           </Row>
           {d.upNext.map((r) => (
             <Pressable key={r.key} onPress={() => go(r.url)}>
               <Row gap={12}>
-                <Text style={{ color: c.muted, width: 70, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{fmt12(hhmm(r.at))}</Text>
+                <Text style={{ color: c.muted, width: 70, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{fmt12(hhmm(r.at))}</Text>
                 <Text style={{ color: c.text, flex: 1, fontWeight: '600' }} numberOfLines={1}>{r.label}</Text>
                 <Ionicons name="chevron-forward" size={14} color={c.muted} />
               </Row>
@@ -320,9 +311,9 @@ export default function Home() {
               <Ionicons name="flower" size={18} color="#F43F5E" />
               <H2>Cycle</H2>
             </Row>
-            {ci.phase ? <Text style={{ color: '#F43F5E', fontWeight: '800' }}>{ci.phase} · day {ci.cycleDay}</Text> : null}
+            {ci.phase ? <Text style={{ color: '#F43F5E', fontWeight: '600' }}>{ci.phase} · day {ci.cycleDay}</Text> : null}
           </Row>
-          <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>{cycleHeadline(ci, prettyDate).big}</Text>
+          <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>{cycleHeadline(ci, prettyDate).big}</Text>
           <Muted>{cycleHeadline(ci, prettyDate).line}</Muted>
         </Card>
       ) : null}
@@ -332,7 +323,7 @@ export default function Home() {
         <Card onPress={() => go('/prayers')}>
           <Row style={{ justifyContent: 'space-between' }}>
             <H2>Prayers</H2>
-            <Muted>{prayerExcused ? 'excused today 🌸' : `${prayersDone(todayPrayer)}/5 · streak ${pStreak}d`}</Muted>
+            <Muted>{prayerExcused ? 'Excused today' : `${prayersDone(todayPrayer)}/5 · streak ${pStreak}d`}</Muted>
           </Row>
           {!prayerExcused ? (
             <Row gap={8} style={{ flexWrap: 'wrap' }}>
@@ -345,10 +336,10 @@ export default function Home() {
                       tap();
                       togglePrayer(pr.key);
                     }}
-                    style={{ flex: 1, minWidth: 56, paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: done ? c.accent : c.border, backgroundColor: done ? c.accentSoft : c.cardAlt }}
+                    style={{ flex: 1, minWidth: 56, paddingVertical: 12, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: done ? c.accent : c.border, backgroundColor: done ? c.accentSoft : c.cardAlt }}
                   >
                     <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={done ? c.accent : c.muted} />
-                    <Text style={{ color: done ? c.accent : c.text, fontWeight: '700', fontSize: 12, marginTop: 3 }}>{pr.label}</Text>
+                    <Text style={{ color: done ? c.accent : c.text, fontWeight: '500', fontSize: 12, marginTop: 4 }}>{pr.label}</Text>
                   </Pressable>
                 );
               })}
@@ -367,8 +358,8 @@ export default function Home() {
               <Progress key={h.id} label={h.habit_name} value={s} max={h.goal_days} unit="d" />
             ) : (
               <Row key={h.id} style={{ justifyContent: 'space-between' }}>
-                <Text style={{ color: c.text, fontWeight: '700' }}>{h.habit_name}</Text>
-                <Text style={{ color: c.accent, fontWeight: '800' }}>{s}d clean</Text>
+                <Text style={{ color: c.text, fontWeight: '500' }}>{h.habit_name}</Text>
+                <Text style={{ color: c.accent, fontWeight: '600' }}>{s}d clean</Text>
               </Row>
             );
           })}
@@ -380,7 +371,7 @@ export default function Home() {
           <Row gap={12}>
             <Ionicons name="analytics" size={22} color={c.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: c.text, fontWeight: '800' }}>See your trends</Text>
+              <Text style={{ color: c.text, fontWeight: '600' }}>See your trends</Text>
               <Muted>Charts for the last 7, 30 and 90 days</Muted>
             </View>
             <Ionicons name="chevron-forward" size={18} color={c.muted} />
@@ -407,9 +398,9 @@ function Tile({
 }) {
   const c = useTheme();
   return (
-    <Card onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150, gap: 10, padding: 14 }}>
+    <Card onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150, gap: 12, padding: 16 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: tint(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: tint(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={locked ? 'lock-closed' : icon} size={17} color={color} />
         </View>
         {progress != null ? (
@@ -421,8 +412,8 @@ function Tile({
         )}
       </Row>
       <View style={{ gap: 2 }}>
-        <Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>{title}</Text>
-        <Text style={{ color: c.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{value}</Text>
+        <Text style={{ color: c.muted, fontSize: 12, fontWeight: '500' }}>{title}</Text>
+        <Text style={{ color: c.text, fontSize: 22, fontWeight: '500', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{value}</Text>
         <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={2}>{sub}</Text>
       </View>
     </Card>
@@ -438,12 +429,12 @@ function Quick({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ion
         onPress();
       }}
       style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 99,
+        flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10,
         backgroundColor: c.card, borderWidth: 1, borderColor: c.border, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.96 : 1 }],
       })}
     >
       <Ionicons name={icon} size={16} color={c.accent} />
-      <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: c.text, fontWeight: '500', fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }

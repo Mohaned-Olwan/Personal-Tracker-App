@@ -21,7 +21,7 @@ import {
 import { addDays, prettyDate, today } from '@/lib/date';
 import { useKeyboardHeight } from '@/lib/keyboard';
 import { radius, useTheme } from '@/lib/theme';
-import { FadeIn, StaggerCtx, tap, usePressScale } from './motion';
+import { EASE, FadeIn, StaggerCtx, tap, usePressScale } from './motion';
 import { DateField } from './pickers';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -219,7 +219,7 @@ export function Btn({
           : 'transparent';
   const fg =
     variant === 'primary' ? c.accentText : variant === 'danger' ? c.danger : variant === 'ghost' ? c.accent : c.text;
-  const press = usePressScale(0.96);
+  const press = usePressScale(0.97);
   const flexStyle = StyleSheet.flatten(style) ?? {};
   return (
     <Animated.View style={[press.style, flexStyle.flex != null ? { flex: flexStyle.flex } : null, flexStyle.alignSelf ? { alignSelf: flexStyle.alignSelf } : null]}>
@@ -239,7 +239,7 @@ export function Btn({
       {loading ? (
         <ActivityIndicator color={fg} />
       ) : (
-        <Row gap={6}>
+        <Row gap={8}>
           {icon ? <Ionicons name={icon} size={small ? 15 : 18} color={fg} /> : null}
           <Text style={[styles.btnText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>
         </Row>
@@ -283,7 +283,7 @@ export function Field({
 }: TextInputProps & { label?: string; containerStyle?: StyleProp<ViewStyle> }) {
   const c = useTheme();
   return (
-    <View style={[{ gap: 6 }, containerStyle]}>
+    <View style={[{ gap: 8 }, containerStyle]}>
       {label ? <Label>{label}</Label> : null}
       <TextInput
         placeholderTextColor={c.muted}
@@ -323,7 +323,7 @@ export function Chip({
         },
       ]}
     >
-      <Row gap={5}>
+      <Row gap={4}>
         {icon ? <Ionicons name={icon} size={14} color={active ? c.accent : c.muted} /> : null}
         <Text style={{ color: active ? c.accent : c.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
       </Row>
@@ -351,7 +351,7 @@ export function Segmented<T extends string>({
             onPress={() => onChange(o.value)}
             style={[styles.segmentItem, active && { backgroundColor: c.card, borderColor: c.border }]}
           >
-            <Text style={{ color: active ? c.text : c.muted, fontWeight: '700', fontSize: 13 }}>{o.label}</Text>
+            <Text style={{ color: active ? c.text : c.muted, fontWeight: '500', fontSize: 13 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -376,8 +376,8 @@ export function Check({
   const prev = React.useRef(checked);
   React.useEffect(() => {
     if (checked && !prev.current) {
-      s.setValue(0.6);
-      Animated.spring(s, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 18, bounciness: 16 }).start();
+      s.setValue(0.85);
+      Animated.timing(s, { toValue: 1, duration: 160, easing: EASE, useNativeDriver: Platform.OS !== 'web' }).start();
     }
     prev.current = checked;
   }, [checked, s]);
@@ -418,7 +418,7 @@ export function DateStepper({ date, onChange }: { date: string; onChange: (d: st
       </View>
       {!isToday ? (
         <Pressable onPress={() => onChange(today())} hitSlop={6}>
-          <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13, paddingHorizontal: 4 }}>Today</Text>
+          <Text style={{ color: c.accent, fontWeight: '500', fontSize: 13, paddingHorizontal: 4 }}>Today</Text>
         </Pressable>
       ) : null}
       <IconBtn name="chevron-forward" onPress={() => onChange(addDays(date, 1))} color={c.text} label="Next day" />
@@ -446,11 +446,11 @@ export function Progress({
   const over = max > 0 && value > max;
   const fill = over ? c.warn : (color ?? c.accent);
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={{ color: c.text, fontWeight: '700' }}>{label}</Text>
+        <Text style={{ color: c.text, fontWeight: '500' }}>{label}</Text>
         <Text style={{ color: c.muted, fontVariant: ['tabular-nums'] }}>
-          <Text style={{ color: c.text, fontWeight: '700' }}>{Math.round(value)}</Text> / {max}
+          <Text style={{ color: c.text, fontWeight: '500' }}>{Math.round(value)}</Text> / {max}
           {unit}
           {max > 0 ? `  ·  ${over ? '+' : ''}${Math.round(Math.abs(max - value))}${unit} ${over ? 'over' : 'left'}` : ''}
         </Text>
@@ -465,7 +465,7 @@ export function Progress({
 function AnimatedFill({ pct, color }: { pct: number; color: string }) {
   const v = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
-    Animated.timing(v, { toValue: pct, duration: 700, useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: pct, duration: 500, easing: EASE, useNativeDriver: false }).start();
   }, [pct, v]);
   return (
     <Animated.View
@@ -491,11 +491,11 @@ export function Stat({
   const color = tone === 'good' ? c.accent : tone === 'bad' ? c.danger : c.text;
   return (
     <View style={[styles.stat, { backgroundColor: c.card, borderColor: c.border }]}>
-      <Row gap={6}>
+      <Row gap={8}>
         {icon ? <Ionicons name={icon} size={14} color={c.muted} /> : null}
         <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600' }}>{label}</Text>
       </Row>
-      <Text style={{ color, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text style={{ color, fontSize: 24, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{value}</Text>
       {sub ? <Text style={{ color: c.muted, fontSize: 12 }}>{sub}</Text> : null}
     </View>
   );
@@ -521,7 +521,7 @@ export function Bars({
   const barColor = color ?? c.accent;
   return (
     <View>
-      <View style={{ height, flexDirection: 'row', alignItems: 'stretch', gap: 6 }}>
+      <View style={{ height, flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
         {min < 0 ? (
           <View
             style={{ position: 'absolute', left: 0, right: 0, bottom: zeroFromBottom, height: 1, backgroundColor: c.border }}
@@ -548,7 +548,7 @@ export function Bars({
           );
         })}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {data.map((d, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ color: c.muted, fontSize: 10 }}>{d.label}</Text>
@@ -612,35 +612,35 @@ export const num = (s: string): number => {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: { flexGrow: 1 },
-  inner: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 16, gap: 14, paddingBottom: 40 },
+  inner: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 16, gap: 16, paddingBottom: 40 },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: 16, gap: 12 },
-  h1: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
-  h2: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
-  t: { fontSize: 15, lineHeight: 21 },
-  muted: { fontSize: 13, lineHeight: 18 },
-  label: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+  h1: { fontSize: 28, fontWeight: '500' },
+  h2: { fontSize: 17, fontWeight: '500' },
+  t: { fontSize: 15, lineHeight: 22 },
+  muted: { fontSize: 13, lineHeight: 20 },
+  label: { fontSize: 13, fontWeight: '500' },
   btn: {
-    minHeight: 46,
-    paddingHorizontal: 18,
+    minHeight: 48,
+    paddingHorizontal: 20,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnSmall: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.sm },
-  btnText: { fontWeight: '800', fontSize: 15 },
-  iconBtn: { padding: 6, borderRadius: radius.sm },
-  input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 46, fontSize: 15 },
-  chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7 },
-  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, padding: 3, gap: 3 },
+  btnSmall: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.sm },
+  btnText: { fontWeight: '500', fontSize: 15 },
+  iconBtn: { padding: 8, borderRadius: radius.sm },
+  input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 16, minHeight: 48, fontSize: 15 },
+  chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, padding: 4, gap: 4 },
   segmentItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  check: { borderWidth: 2, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  check: { borderWidth: 1.5, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   dateStepper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -648,9 +648,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: 8,
     paddingVertical: 8,
-    gap: 6,
+    gap: 8,
   },
-  track: { height: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
-  stat: { flex: 1, minWidth: 140, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 4 },
+  stat: { flex: 1, minWidth: 140, borderWidth: 1, borderRadius: radius.lg, padding: 16, gap: 4 },
 });

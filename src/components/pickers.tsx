@@ -161,8 +161,8 @@ export function PickerSheet({
         <Animated.View
           style={{
             backgroundColor: c.dark ? '#16171A' : '#FFFFFF',
-            borderTopLeftRadius: 26,
-            borderTopRightRadius: 26,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
             paddingBottom: insets.bottom + 14,
             paddingTop: 8,
             width: '100%',
@@ -171,18 +171,18 @@ export function PickerSheet({
             transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [380, 0] }) }],
           }}
         >
-          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.border, marginBottom: 6 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 8 }}>
+          <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.border, marginBottom: 8 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8 }}>
             <Pressable onPress={onClose} hitSlop={10}>
-              <Text style={{ color: c.muted, fontWeight: '700', fontSize: 15 }}>Cancel</Text>
+              <Text style={{ color: c.muted, fontWeight: '500', fontSize: 15 }}>Cancel</Text>
             </Pressable>
-            <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '800', fontSize: 16 }}>{title}</Text>
+            <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '600', fontSize: 16 }}>{title}</Text>
             <Pressable onPress={onDone} hitSlop={10}>
-              <Text style={{ color: c.accent, fontWeight: '800', fontSize: 15 }}>Done</Text>
+              <Text style={{ color: c.accent, fontWeight: '600', fontSize: 15 }}>Done</Text>
             </Pressable>
           </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 6 }}>{children}</View>
-          {extra ? <View style={{ paddingHorizontal: 18, paddingTop: 4 }}>{extra}</View> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 8 }}>{children}</View>
+          {extra ? <View style={{ paddingHorizontal: 20, paddingTop: 4 }}>{extra}</View> : null}
         </Animated.View>
       </Animated.View>
     </Modal>
@@ -208,22 +208,22 @@ function FieldShell({
 }) {
   const c = useTheme();
   return (
-    <View style={{ gap: 6, flex: 1 }}>
+    <View style={{ gap: 8, flex: 1 }}>
       {label ? (
-        <Text style={{ fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, color: c.muted }}>{label}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '500', color: c.muted }}>{label}</Text>
       ) : null}
       <Pressable
         onPress={onPress}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 10,
+          gap: 12,
           borderWidth: 1,
           borderColor: c.border,
           backgroundColor: c.input,
           borderRadius: 12,
-          minHeight: 46,
-          paddingHorizontal: 14,
+          minHeight: 48,
+          paddingHorizontal: 16,
           opacity: pressed ? 0.75 : 1,
         })}
       >
@@ -387,7 +387,7 @@ export function TimeField({
       >
         <WheelColumn items={HOURS} index={h12 - 1} onChange={(i) => setH12(i + 1)} width={70} />
         <View style={{ justifyContent: 'center' }}>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: c.muted }}>:</Text>
+          <Text style={{ fontSize: 22, fontWeight: '500', color: c.muted }}>:</Text>
         </View>
         <WheelColumn items={minutes} index={mi} onChange={setMi} width={70} />
         <WheelColumn items={AMPM} index={ap} onChange={setAp} width={70} />
@@ -419,7 +419,7 @@ export function ListPicker({
     <>
       <FieldShell label={label} text={render ? render(value) : value} placeholder="Choose" icon="globe-outline" onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 18 }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
           <View
             style={{
               backgroundColor: c.dark ? '#16171A' : '#FFFFFF',
@@ -431,7 +431,7 @@ export function ListPicker({
               overflow: 'hidden',
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 }}>
               <Ionicons name="search" size={18} color={c.muted} />
               <TextInput
                 value={q}
@@ -439,7 +439,7 @@ export function ListPicker({
                 placeholder="Search city or region"
                 placeholderTextColor={c.muted}
                 autoFocus
-                style={{ flex: 1, color: c.text, fontSize: 15, paddingVertical: 6 }}
+                style={{ flex: 1, color: c.text, fontSize: 15, paddingVertical: 8 }}
               />
               <Pressable onPress={() => setOpen(false)} hitSlop={10}>
                 <Ionicons name="close" size={22} color={c.text} />
@@ -455,8 +455,8 @@ export function ListPicker({
                     setQ('');
                   }}
                   style={({ pressed }) => ({
-                    paddingHorizontal: 18,
-                    paddingVertical: 13,
+                    paddingHorizontal: 20,
+                    paddingVertical: 12,
                     backgroundColor: o === value ? c.accentSoft : pressed ? c.cardAlt : 'transparent',
                   })}
                 >

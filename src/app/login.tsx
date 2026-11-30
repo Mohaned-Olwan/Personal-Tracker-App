@@ -36,7 +36,7 @@ export default function Login() {
       <View style={styles.inner}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} />
         <Text style={[styles.title, { color: c.text }]}>Kai</Text>
-        <Text style={{ color: c.accent, fontWeight: '800', letterSpacing: 2, fontSize: 12, marginTop: 2 }}>THE PERSONAL TRACKER</Text>
+        <Text style={{ color: c.accent, fontWeight: '600', fontSize: 12, marginTop: 2 }}>The Personal Tracker</Text>
         <Text style={[styles.sub, { color: c.muted }]}>
           Your whole life, on track. One app for your health, habits, tasks and money, with a coach in your pocket.
         </Text>
@@ -49,7 +49,7 @@ export default function Login() {
           ))}
         </View>
         <Btn title="Continue with Google" icon="logo-google" onPress={onSignIn} loading={busy} style={{ alignSelf: 'stretch' }} />
-        <Text style={[styles.fine, { color: c.muted }]}>Your data is private to your account (row-level security).</Text>
+        <Text style={[styles.fine, { color: c.muted }]}>Your data is private to your account (row-level security)</Text>
       </View>
     </SafeAreaView>
   );
@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   inner: { flex: 1, width: '100%', maxWidth: 440, alignSelf: 'center', padding: 24, justifyContent: 'center', alignItems: 'center' },
   logo: { width: 96, height: 96, borderRadius: 22, marginBottom: 20 },
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
+  title: { fontSize: 30, fontWeight: '500' },
   sub: { fontSize: 15, textAlign: 'center', marginTop: 8, lineHeight: 21 },
   feature: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  fine: { fontSize: 12, marginTop: 14, textAlign: 'center' },
+  fine: { fontSize: 12, marginTop: 16, textAlign: 'center' },
 });

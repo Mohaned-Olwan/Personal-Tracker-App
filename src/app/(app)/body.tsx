@@ -109,7 +109,7 @@ export default function Body() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Current" icon="scale-outline" value={latest ? `${Number(latest.weight_kg)} kg` : '—'} sub={latest ? prettyDate(latest.log_date) : 'no weigh-ins yet'} />
         <Stat
           label="7-day trend"
@@ -143,7 +143,7 @@ export default function Body() {
         {series.length >= 2 ? (
           <LineChart points={series} goal={goal} format={(v) => `${v.toFixed(1)}`} />
         ) : (
-          <Empty text="Log at least two weigh-ins to see your trend." icon="analytics-outline" />
+          <Empty text="Log at least two weigh-ins to see your trend" icon="analytics-outline" />
         )}
         <Muted>Weigh in daily, same time (after waking, before food). Judge the weekly average, not single days.</Muted>
       </Card>
@@ -155,7 +155,7 @@ export default function Body() {
         {showMeasure ? (
           <>
             <Muted>Measurements in cm (optional — weekly is enough)</Muted>
-            <Row gap={10} style={{ flexWrap: 'wrap' }}>
+            <Row gap={12} style={{ flexWrap: 'wrap' }}>
               {MEASUREMENTS.map((x) => (
                 <Field
                   key={x.key}
@@ -182,27 +182,27 @@ export default function Body() {
             const d = a && b && a !== b ? Number(b[x.key]) - Number(a[x.key]) : null;
             return (
               <Row key={x.key} style={{ justifyContent: 'space-between' }}>
-                <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>{x.label}</Text>
-                <Text style={{ color: c.text, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{Number(b[x.key])} cm</Text>
+                <Text style={{ color: c.text, fontWeight: '500', flex: 1 }}>{x.label}</Text>
+                <Text style={{ color: c.text, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{Number(b[x.key])} cm</Text>
                 <Text style={{ color: d == null ? c.muted : d < 0 ? c.accent : c.warn, width: 80, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
                   {d == null ? '—' : `${d > 0 ? '+' : ''}${d.toFixed(1)}`}
                 </Text>
               </Row>
             );
           })}
-          <Muted>Change since your first measurement.</Muted>
+          <Muted>Change since your first measurement</Muted>
         </Card>
       ) : null}
 
       <Card>
         <H2>History</H2>
-        {rows.length === 0 ? <Empty text="No entries yet." icon="scale-outline" /> : null}
+        {rows.length === 0 ? <Empty text="No entries yet" icon="scale-outline" /> : null}
         {[...rows].reverse().slice(0, 30).map((r, i) => (
           <View key={r.id ?? r.log_date}>
             {i > 0 ? <Divider /> : null}
             <Row>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: c.text, fontWeight: '700' }}>{r.weight_kg != null ? `${Number(r.weight_kg)} kg` : 'Measurements'}</Text>
+                <Text style={{ color: c.text, fontWeight: '500' }}>{r.weight_kg != null ? `${Number(r.weight_kg)} kg` : 'Measurements'}</Text>
                 <Muted>{prettyDate(r.log_date)}</Muted>
               </View>
               <IconBtn name="create-outline" onPress={() => setDate(r.log_date)} label="Edit" />

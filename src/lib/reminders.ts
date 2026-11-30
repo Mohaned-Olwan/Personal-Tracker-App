@@ -19,7 +19,7 @@ import type { Habit, Medication, MedLog, Profile, Task } from './types';
 export const VAPID_PUBLIC_KEY = 'BM3xIJVYcDJQTu0-vpv82f7aPnpwqFwskPEOC4cliu5NSU02S52J_FcEY6qGH4s6vCQqcqQRqPBXlf2qEmrrHaI';
 export const CAIRO = { lat: 30.0444, lng: 31.2357 };
 
-export type ReminderKind = 'prayer' | 'food' | 'weight' | 'water' | 'habit' | 'task' | 'med';
+export type ReminderKind = 'prayer' | 'food' | 'weight' | 'water' | 'habit' | 'task' | 'med' | 'note';
 export type Reminder = {
   key: string;
   kind: ReminderKind;
@@ -44,8 +44,9 @@ export type ScheduleCtx = {
   habits: Habit[];
   tasks: Task[];
   periodDays: Set<string>; // logged period days (prayers are excused)
+  notes: { id: string; title: string; at: string }[]; // note reminders
 };
-export const EMPTY_CTX: ScheduleCtx = { meds: [], medTaken: new Set(), habits: [], tasks: [], periodDays: new Set() };
+export const EMPTY_CTX: ScheduleCtx = { meds: [], medTaken: new Set(), habits: [], tasks: [], periodDays: new Set(), notes: [] };
 
 const PRAYER_LIST = [
   ['fajr', 'Fajr'],
@@ -240,6 +241,14 @@ export function daySchedule(p: Profile, ymd: string, ctx: ScheduleCtx = EMPTY_CT
       }
     }
   }
+  // Note reminders (Keep-style)
+  if (moduleOn(p, 'notes')) {
+    for (const n of ctx.notes ?? []) {
+      const d = new Date(n.at);
+      if (toYMD(d) !== ymd) continue;
+      out.push({ key: `${ymd}:note:${n.id}`, kind: 'note', label: n.title || 'Note', title: n.title || 'Note reminder', body: 'Tap to open the note', at: d, url: '/notes', ref: n.id });
+    }
+  }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
@@ -257,7 +266,7 @@ export function periodDaySet(cycles: { start_date: string; end_date: string | nu
 export async function loadScheduleCtx(p: Profile): Promise<ScheduleCtx> {
   const from = addDays(calendarToday(), -1);
   const to = addDays(calendarToday(), 7);
-  const [meds, logs, habits, tasks, cycles] = await Promise.all([
+  const [meds, logs, habits, tasks, cycles, notes] = await Promise.all([
     supabase.from('medications').select('*').eq('is_active', true),
     supabase.from('med_logs').select('med_id,log_date,slot_time').gte('log_date', from),
     supabase.from('habits').select('*').eq('is_active', true).not('reminder_time', 'is', null),
@@ -265,6 +274,8 @@ export async function loadScheduleCtx(p: Profile): Promise<ScheduleCtx> {
     p.gender === 'female'
       ? supabase.from('period_cycles').select('start_date,end_date').gte('start_date', addDays(from, -15))
       : Promise.resolve({ data: [] as { start_date: string; end_date: string | null }[] }),
+    supabase.from('notes').select('id,note_subject,note,checklist,reminder_at').is('deleted_at', null).not('reminder_at', 'is', null)
+      .gte('reminder_at', new Date(Date.now() - 86_400_000).toISOString()).lte('reminder_at', new Date(Date.now() + 8 * 86_400_000).toISOString()),
   ]);
   return {
     meds: (meds.data as Medication[]) ?? [],
@@ -272,6 +283,11 @@ export async function loadScheduleCtx(p: Profile): Promise<ScheduleCtx> {
     habits: ((habits.data as Habit[]) ?? []).map((h) => ({ ...h, reminder_time: hhmmStr(h.reminder_time) })),
     tasks: ((tasks.data as Task[]) ?? []).map((t) => ({ ...t, due_time: hhmmStr(t.due_time) })),
     periodDays: periodDaySet((cycles.data as { start_date: string; end_date: string | null }[]) ?? [], p.period_length_days),
+    notes: ((notes.data ?? []) as { id: string; note_subject: string; note: string; checklist: { text: string }[]; reminder_at: string }[]).map((n) => ({
+      id: n.id,
+      title: n.note_subject || n.note?.split('\n')[0]?.slice(0, 60) || n.checklist?.[0]?.text || '',
+      at: n.reminder_at,
+    })),
   };
 }
 const hhmmStr = (t: string | null) => (t ? t.slice(0, 5) : null);

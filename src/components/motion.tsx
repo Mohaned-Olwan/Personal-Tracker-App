@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
 
 const native = Platform.OS !== 'web';
+/** One easing curve for the whole app. */
+export const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 /* ---------- staggered entrance ---------- */
 
@@ -25,7 +27,7 @@ export function FadeIn({
   children,
   delay,
   style,
-  distance = 14,
+  distance = 8,
 }: {
   children: React.ReactNode;
   delay?: number;
@@ -37,9 +39,9 @@ export function FadeIn({
   useEffect(() => {
     Animated.timing(v, {
       toValue: 1,
-      duration: 420,
-      delay: delay ?? Math.min(i, 10) * 55,
-      easing: Easing.out(Easing.cubic),
+      duration: 360,
+      delay: delay ?? Math.min(i, 6) * 50,
+      easing: EASE,
       useNativeDriver: native,
     }).start();
   }, [v, i, delay]);
@@ -100,10 +102,9 @@ export function CountUp({
 
 /* ---------- press feedback ---------- */
 
-export function usePressScale(to = 0.96) {
+export function usePressScale(to = 0.97) {
   const s = useRef(new Animated.Value(1)).current;
-  const animate = (v: number) =>
-    Animated.spring(s, { toValue: v, useNativeDriver: native, speed: 40, bounciness: 6 }).start();
+  const animate = (v: number) => Animated.timing(s, { toValue: v, duration: 120, easing: EASE, useNativeDriver: native }).start();
   return {
     style: { transform: [{ scale: s }] },
     onPressIn: () => animate(to),
@@ -148,11 +149,8 @@ export function ToastHost() {
       v.setValue(0);
       pop.setValue(0);
       Animated.parallel([
-        Animated.spring(v, { toValue: 1, useNativeDriver: native, speed: 16, bounciness: 9 }),
-        Animated.sequence([
-          Animated.delay(120),
-          Animated.spring(pop, { toValue: 1, useNativeDriver: native, speed: 14, bounciness: 14 }),
-        ]),
+        Animated.timing(v, { toValue: 1, duration: 220, easing: EASE, useNativeDriver: native }),
+        Animated.timing(pop, { toValue: 1, duration: 220, easing: EASE, useNativeDriver: native }),
       ]).start();
       timer.current = setTimeout(() => {
         Animated.timing(v, { toValue: 0, duration: 220, useNativeDriver: native }).start(() => setMsg(null));
@@ -172,29 +170,28 @@ export function ToastHost() {
           marginTop: insets.top + 12,
           opacity: v,
           transform: [
-            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-30, 0] }) },
-            { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
+            { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) },
           ],
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 10,
+          gap: 12,
           paddingHorizontal: 16,
-          paddingVertical: 11,
-          borderRadius: 99,
+          paddingVertical: 12,
+          borderRadius: 12,
           backgroundColor: c.dark ? '#1C1D21' : '#FFFFFF',
           borderWidth: 1,
-          borderColor: col,
+          borderColor: c.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
           shadowColor: '#000',
-          shadowOpacity: 0.25,
-          shadowRadius: 16,
+          shadowOpacity: 0.12,
+          shadowRadius: 12,
           shadowOffset: { width: 0, height: 6 },
           elevation: 8,
         }}
       >
-        <Animated.View style={{ transform: [{ scale: pop }] }}>
+        <Animated.View style={{ opacity: pop }}>
           <Ionicons name={msg.icon} size={22} color={col} />
         </Animated.View>
-        <Text style={{ color: c.dark ? '#F5F5F7' : '#111', fontWeight: '800', fontSize: 14 }}>{msg.text}</Text>
+        <Text style={{ color: c.dark ? '#F5F5F7' : '#111', fontWeight: '600', fontSize: 14 }}>{msg.text}</Text>
       </Animated.View>
     </View>
   );
@@ -202,53 +199,13 @@ export function ToastHost() {
 
 /* ---------- theme background ---------- */
 
-/** Full-screen background: solid colour, or the theme's soft gradient with glow blobs. */
+/** Full-screen background: solid colour, or (glass on) a soft tone shift. */
 export function Backdrop() {
   const c = useTheme();
   if (!c.gradient) return <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <LinearGradient colors={c.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      {Platform.OS === 'web' ? (
-        <>
-          <Glow color={c.accent} style={{ top: -120, right: -80 }} />
-          <Glow color={c.info} style={{ bottom: -140, left: -100 }} />
-        </>
-      ) : null}
     </View>
-  );
-}
-
-function Glow({ color, style }: { color: string; style: ViewStyle }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(v, { toValue: 1, duration: 7000, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-        Animated.timing(v, { toValue: 0, duration: 7000, easing: Easing.inOut(Easing.sin), useNativeDriver: native }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v]);
-  return (
-    <Animated.View
-      style={[
-        {
-          position: 'absolute',
-          width: 340,
-          height: 340,
-          borderRadius: 170,
-          backgroundColor: color,
-          opacity: 0.13,
-          transform: [
-            { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 40] }) },
-            { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) },
-          ],
-        },
-        Platform.OS === 'web' ? ({ filter: 'blur(60px)' } as never) : null,
-        style,
-      ]}
-    />
   );
 }

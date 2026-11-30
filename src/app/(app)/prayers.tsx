@@ -61,7 +61,7 @@ export default function Prayers() {
       <DateStepper date={date} onChange={setDate} />
       {isExcused ? (
         <Card style={{ borderColor: '#F43F5E66' }}>
-          <Row gap={10}>
+          <Row gap={12}>
             <Ionicons name="flower" size={22} color="#F43F5E" />
             <View style={{ flex: 1 }}>
               <H2>Excused today</H2>
@@ -85,9 +85,9 @@ export default function Prayers() {
               style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 14,
-                padding: 14,
-                borderRadius: 14,
+                gap: 16,
+                padding: 16,
+                borderRadius: 12,
                 borderWidth: 1,
                 borderColor: on ? c.accent : c.border,
                 backgroundColor: on ? c.accentSoft : c.cardAlt,
@@ -95,7 +95,7 @@ export default function Prayers() {
               })}
             >
               <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? c.accent : c.muted} />
-              <Text style={{ color: c.text, fontSize: 17, fontWeight: '800', flex: 1 }}>{p.label}</Text>
+              <Text style={{ color: c.text, fontSize: 17, fontWeight: '600', flex: 1 }}>{p.label}</Text>
               <Muted>{on ? 'Done' : 'Tap'}</Muted>
             </Pressable>
           );
@@ -103,7 +103,7 @@ export default function Prayers() {
       </Card>
       ) : null}
 
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
+      <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Full-day streak" value={`${prayerStreak(rows, excused)}d`} icon="flame-outline" tone="good" />
         <Stat label="Last 7 days" value={`${done7}/${last7.length * 5}`} sub={last7.length ? `${Math.round((done7 / (last7.length * 5)) * 100)}%` : 'excused'} icon="stats-chart-outline" />
         <Stat label="Fajr (7d)" value={`${fajr7}/${last7.length}`} icon="sunny-outline" tone={fajr7 >= last7.length - 1 ? 'good' : fajr7 <= last7.length / 2 ? 'bad' : 'neutral'} />
@@ -111,11 +111,11 @@ export default function Prayers() {
 
       <Card>
         <H2>Last 14 days</H2>
-        <View style={{ gap: 6 }}>
-          <Row gap={6}>
+        <View style={{ gap: 8 }}>
+          <Row gap={8}>
             <View style={{ width: 64 }} />
             {PRAYERS.map((p) => (
-              <Text key={p.key} style={{ flex: 1, textAlign: 'center', color: c.muted, fontSize: 11, fontWeight: '700' }}>
+              <Text key={p.key} style={{ flex: 1, textAlign: 'center', color: c.muted, fontSize: 11, fontWeight: '500' }}>
                 {p.label.slice(0, 3)}
               </Text>
             ))}
@@ -124,8 +124,8 @@ export default function Prayers() {
             const r = rows.find((x) => x.log_date === d);
             return (
               <Pressable key={d} onPress={() => setDate(d)}>
-                <Row gap={6}>
-                  <Text style={{ width: 64, color: d === date ? c.accent : c.muted, fontSize: 12, fontWeight: '700' }}>
+                <Row gap={8}>
+                  <Text style={{ width: 64, color: d === date ? c.accent : c.muted, fontSize: 12, fontWeight: '500' }}>
                     {weekday(d)} {d.slice(8)}
                   </Text>
                   {PRAYERS.map((p) => {

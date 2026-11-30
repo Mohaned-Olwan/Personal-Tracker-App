@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { moduleOn, type ModuleKey } from '@/lib/nav';
 import { tint, useTheme } from '@/lib/theme';
-import { tap } from './motion';
+import { EASE, tap } from './motion';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 type Slide = {
@@ -35,7 +34,7 @@ const SLIDES: Slide[] = [
   {
     key: 'food', module: 'nutrition', icon: 'restaurant', color: '#FF9F0A',
     title: 'Food, the easy way',
-    body: 'Describe a meal and Kai estimates the macros. Re-add recent foods in one tap. Food unlocks once you set your goals, with Kai or by hand.',
+    body: 'Describe a meal and Kai estimates the macros. Re-add recent foods in one tap. Food tracking starts once you set your goals, with Kai or by hand.',
     chips: [{ icon: 'flash', text: 'AI macros' }, { icon: 'time', text: 'Recent foods' }, { icon: 'copy', text: 'Copy yesterday' }],
   },
   {
@@ -71,7 +70,7 @@ const SLIDES: Slide[] = [
   {
     key: 'prayers', module: 'prayers', icon: 'moon', color: '#2DD4A3',
     title: 'Your prayers',
-    body: 'Prayer-time reminders for your location, one-tap check-offs and a full-day streak.',
+    body: 'Prayer-time reminders for your location, one-tap check-offs and a full-day streak',
     chips: [{ icon: 'location', text: 'Local times' }, { icon: 'flame', text: 'Streak' }],
   },
   {
@@ -97,22 +96,11 @@ export function IntroSlides() {
   const [i, setI] = useState(0);
   const [visible, setVisible] = useState(true);
   const v = useRef(new Animated.Value(0)).current;
-  const float = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     v.setValue(0);
-    Animated.timing(v, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+    Animated.timing(v, { toValue: 1, duration: 360, easing: EASE, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [i, v]);
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(float, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
-        Animated.timing(float, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [float]);
 
   const finish = () => {
     setVisible(false);
@@ -124,23 +112,21 @@ export function IntroSlides() {
     else setI(i + 1);
   };
   const s = slides[i];
-  const bob = float.interpolate({ inputRange: [0, 1], outputRange: [0, -10] });
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={finish} statusBarTranslucent>
       <Pressable onPress={next} style={{ flex: 1 }}>
-        <LinearGradient
-          colors={[tint(s.color, c.dark ? 0.2 : 0.16), c.dark ? '#050506' : '#FFFFFF', c.dark ? '#050506' : '#FFFFFF']}
-          style={{ flex: 1, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}
+        <View
+          style={{ flex: 1, backgroundColor: c.dark ? '#0F0F10' : '#FAFAFA', paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', gap: 5 }}>
+            <View style={{ flexDirection: 'row', gap: 4 }}>
               {slides.map((x, k) => (
-                <View key={x.key} style={{ height: 5, width: k === i ? 22 : 6, borderRadius: 3, backgroundColor: k <= i ? s.color : tint(s.color, 0.25) }} />
+                <View key={x.key} style={{ height: 4, width: k === i ? 20 : 8, borderRadius: 2, backgroundColor: k <= i ? c.text : c.border }} />
               ))}
             </View>
             <Pressable onPress={finish} hitSlop={12}>
-              <Text style={{ color: c.muted, fontWeight: '800' }}>Skip</Text>
+              <Text style={{ color: c.muted, fontWeight: '600' }}>Skip</Text>
             </Pressable>
           </View>
 
@@ -149,72 +135,46 @@ export function IntroSlides() {
               flex: 1,
               justifyContent: 'center',
               alignItems: 'center',
-              gap: 22,
+              gap: 24,
               maxWidth: 520,
               width: '100%',
               alignSelf: 'center',
               opacity: v,
-              transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
+              transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
             }}
           >
-            {/* "picture" */}
-            <View style={{ width: 260, height: 230, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ position: 'absolute', width: 230, height: 230, borderRadius: 115, backgroundColor: tint(s.color, 0.1) }} />
-              <View style={{ position: 'absolute', width: 170, height: 170, borderRadius: 85, backgroundColor: tint(s.color, 0.14) }} />
-              <Animated.View style={{ transform: [{ translateY: bob }] }}>
-                <LinearGradient
-                  colors={[s.color, tint(s.color, 0.65)]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={{ width: 104, height: 104, borderRadius: 32, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Ionicons name={s.icon} size={52} color="#111" />
-                </LinearGradient>
-              </Animated.View>
-              {s.chips.map((ch, k) => {
-                const pos = [
-                  { left: -4, top: 18 },
-                  { right: -6, top: 70 },
-                  { left: 10, bottom: 8 },
-                ][k];
-                return (
-                  <Animated.View
+            {/* picture: the module's icon, then what it does as small tags */}
+            <View style={{ alignItems: 'center', gap: 20 }}>
+              <View style={{ width: 104, height: 104, borderRadius: 28, backgroundColor: tint(s.color, 0.16), borderWidth: 1, borderColor: tint(s.color, 0.3), alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={s.icon} size={44} color={s.color} />
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                {s.chips.map((ch) => (
+                  <View
                     key={ch.text}
-                    style={[
-                      {
-                        position: 'absolute',
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 6,
-                        paddingHorizontal: 11,
-                        paddingVertical: 7,
-                        borderRadius: 99,
-                        backgroundColor: c.dark ? '#17181C' : '#FFFFFF',
-                        borderWidth: 1,
-                        borderColor: tint(s.color, 0.4),
-                        transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, k % 2 ? 6 : -6] }) }],
-                      },
-                      pos,
-                    ]}
+                    style={{
+                      flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
+                      backgroundColor: c.dark ? '#17181C' : '#FFFFFF', borderWidth: 1, borderColor: c.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)',
+                    }}
                   >
-                    <Ionicons name={ch.icon} size={13} color={s.color} />
-                    <Text style={{ color: c.text, fontWeight: '700', fontSize: 12 }}>{ch.text}</Text>
-                  </Animated.View>
-                );
-              })}
+                    <Ionicons name={ch.icon} size={14} color={c.muted} />
+                    <Text style={{ color: c.text, fontWeight: '500', fontSize: 12 }}>{ch.text}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
 
-            <Text style={{ color: c.dark ? '#FFFFFF' : '#111111', fontSize: 28, fontWeight: '900', textAlign: 'center', letterSpacing: -0.6 }}>{s.title}</Text>
+            <Text style={{ color: c.dark ? '#FFFFFF' : '#111111', fontSize: 28, fontWeight: '500', textAlign: 'center' }}>{s.title}</Text>
             <Text style={{ color: c.muted, fontSize: 16, lineHeight: 23, textAlign: 'center' }}>{s.body}</Text>
           </Animated.View>
 
-          <View style={{ alignItems: 'center', gap: 10 }}>
-            <View style={{ backgroundColor: s.color, borderRadius: 16, paddingVertical: 15, width: '100%', maxWidth: 420, alignItems: 'center' }}>
-              <Text style={{ color: '#111', fontWeight: '900', fontSize: 16 }}>{i === slides.length - 1 ? "Let's go" : 'Next'}</Text>
+          <View style={{ alignItems: 'center', gap: 12 }}>
+            <View style={{ backgroundColor: c.accent, borderRadius: 10, paddingVertical: 16, width: '100%', maxWidth: 420, alignItems: 'center' }}>
+              <Text style={{ color: c.accentText, fontWeight: '500', fontSize: 16 }}>{i === slides.length - 1 ? "Let's go" : 'Next'}</Text>
             </View>
             <Text style={{ color: c.muted, fontSize: 12 }}>Tap anywhere to continue</Text>
           </View>
-        </LinearGradient>
+        </View>
       </Pressable>
     </Modal>
   );

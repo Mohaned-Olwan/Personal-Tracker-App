@@ -186,7 +186,7 @@ export function BarChart({
         <View style={{ height: H }} />
       )}
       {n <= 14 ? (
-        <View style={{ flexDirection: 'row', gap, marginTop: 6 }}>
+        <View style={{ flexDirection: 'row', gap, marginTop: 8 }}>
           {data.map((d, i) => (
             <Text key={i} style={{ width: bw, textAlign: 'center', color: c.muted, fontSize: 10 }} numberOfLines={1}>
               {d.label}

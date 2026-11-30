@@ -138,10 +138,10 @@ export default function GoalCoach() {
     <SafeAreaView style={{ flex: 1, backgroundColor: screenBg(c) }}>
       <KeyboardAvoidingView style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? 0 : kb }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* header */}
-        <Row style={{ paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'space-between' }}>
+        <Row style={{ paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            {firstRun ? <Muted>Unlocks Food tracking</Muted> : null}
-            <Text style={{ color: c.text, fontSize: 22, fontWeight: '800' }}>Kai · Goal setup</Text>
+            {firstRun ? <Muted>Needed for Food tracking</Muted> : null}
+            <Text style={{ color: c.text, fontSize: 22, fontWeight: '500' }}>Kai · Goal setup</Text>
           </View>
           <Pressable onPress={close} hitSlop={10}>
             <Ionicons name="close" size={26} color={c.text} />
@@ -160,14 +160,14 @@ export default function GoalCoach() {
 
         <ScrollView
           ref={scroll as never}
-          contentContainerStyle={{ padding: 16, gap: 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}
+          contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }}
           keyboardShouldPersistTaps="handled"
         >
           {messages.map((m, i) => (
             <ChatBubble key={i} role={m.role} content={m.content} />
           ))}
           {busy ? (
-            <Row gap={8} style={{ paddingVertical: 6 }}>
+            <Row gap={8} style={{ paddingVertical: 8 }}>
               <ActivityIndicator color={c.accent} />
               <Muted>{messages.length ? 'Kai is thinking…' : 'Kai is reading your numbers…'}</Muted>
             </Row>
@@ -177,10 +177,10 @@ export default function GoalCoach() {
             <View style={{ borderWidth: 1, borderColor: c.accent, backgroundColor: c.card, borderRadius: 20, padding: 16, gap: 12 }}>
               <Row gap={8}>
                 <Ionicons name="trophy" size={18} color={c.accent} />
-                <Text style={{ color: c.text, fontWeight: '800', fontSize: 17, flex: 1 }}>Your plan</Text>
+                <Text style={{ color: c.text, fontWeight: '600', fontSize: 17, flex: 1 }}>Your plan</Text>
                 {plan.goal_type ? (
-                  <View style={{ backgroundColor: c.accentSoft, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
-                    <Text style={{ color: c.accent, fontWeight: '800', fontSize: 12 }}>{GOAL_LABELS[plan.goal_type]}</Text>
+                  <View style={{ backgroundColor: c.accentSoft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 }}>
+                    <Text style={{ color: c.accent, fontWeight: '600', fontSize: 12 }}>{GOAL_LABELS[plan.goal_type]}</Text>
                   </View>
                 ) : null}
               </Row>
@@ -193,7 +193,7 @@ export default function GoalCoach() {
               </Row>
               {plan.summary ? <Text style={{ color: c.text, lineHeight: 21 }}>{plan.summary}</Text> : null}
               {warnings.map((w) => (
-                <Row key={w} gap={6}>
+                <Row key={w} gap={8}>
                   <Ionicons name="shield-checkmark" size={14} color={c.warn} />
                   <Text style={{ color: c.warn, fontSize: 13, flex: 1 }}>{w}</Text>
                 </Row>
@@ -208,12 +208,12 @@ export default function GoalCoach() {
 
         {/* composer */}
         <View style={{ borderTopWidth: 1, borderColor: c.border }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 10 }} keyboardShouldPersistTaps="handled">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 12 }} keyboardShouldPersistTaps="handled">
             {QUICK.map((q) => (
               <Chip key={q} label={q} onPress={() => send(q)} />
             ))}
           </ScrollView>
-          <Row style={{ paddingHorizontal: 10, paddingBottom: 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+          <Row style={{ paddingHorizontal: 12, paddingBottom: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
             <TextInput
               value={input}
               onChangeText={setInput}
@@ -226,12 +226,12 @@ export default function GoalCoach() {
                   send(input);
                 }
               }}
-              style={{ flex: 1, color: c.text, backgroundColor: c.input, borderColor: c.border, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, maxHeight: 120 }}
+              style={{ flex: 1, color: c.text, backgroundColor: c.input, borderColor: c.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, maxHeight: 120 }}
             />
             <Pressable
               onPress={() => send(input)}
               disabled={busy || !input.trim()}
-              style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !input.trim() ? 0.4 : 1 }}
+              style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !input.trim() ? 0.4 : 1 }}
             >
               <Ionicons name="arrow-up" size={22} color={c.accentText} />
             </Pressable>
@@ -245,9 +245,9 @@ export default function GoalCoach() {
 function Metric({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const c = useTheme();
   return (
-    <View style={{ backgroundColor: c.cardAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, minWidth: 92 }}>
-      <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>{label}</Text>
-      <Text style={{ color: c.text, fontSize: 16, fontWeight: '800' }}>{value}</Text>
+    <View style={{ backgroundColor: c.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, minWidth: 92 }}>
+      <Text style={{ color: c.muted, fontSize: 11, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{value}</Text>
       {sub ? <Text style={{ color: c.muted, fontSize: 11 }}>{sub}</Text> : null}
     </View>
   );

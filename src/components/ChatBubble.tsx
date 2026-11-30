@@ -14,11 +14,11 @@ export function ChatBubble({ role, content }: { role: 'user' | 'assistant'; cont
         backgroundColor: mine ? c.accent : c.card,
         borderColor: c.border,
         borderWidth: mine ? 0 : 1,
-        borderRadius: 18,
+        borderRadius: 16,
         borderBottomRightRadius: mine ? 6 : 18,
         borderBottomLeftRadius: mine ? 18 : 6,
-        paddingHorizontal: 14,
-        paddingVertical: 11,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
       }}
     >
       {mine ? (

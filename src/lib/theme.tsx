@@ -76,56 +76,73 @@ export const THEMES: Record<ThemeId, Palette> = {
     accent: '#E84A7F', accentText: '#FFFFFF', accentSoft: 'rgba(232,74,127,0.12)',
     danger: '#D63B3B', dangerSoft: 'rgba(214,59,59,0.10)', warn: '#D9822B', info: '#7C5CDB',
   },
-  // ---- glass presets (inspired by the dashboards you sent) ----
+  // ---- tinted presets (solid by default; the Glass switch in Settings adds the glass look) ----
   lagoon: {
     id: 'lagoon', name: 'Lagoon', dark: true,
-    gradient: ['#06222B', '#0B3A47', '#123D5C'],
-    bg: '#082731', card: 'rgba(255,255,255,0.07)', cardAlt: 'rgba(255,255,255,0.10)', border: 'rgba(255,255,255,0.13)',
-    text: '#EAF7FA', muted: '#93B8C2', input: 'rgba(0,0,0,0.22)',
-    accent: '#5EEAD4', accentText: '#032722', accentSoft: 'rgba(94,234,212,0.16)',
-    danger: '#FB7185', dangerSoft: 'rgba(251,113,133,0.16)', warn: '#FCD34D', info: '#93C5FD',
-  },
-  sage: {
-    id: 'sage', name: 'Sage', dark: false,
-    gradient: ['#EEF6F1', '#DDEFE6', '#F4EEE6'],
-    bg: '#EAF4EE', card: 'rgba(255,255,255,0.72)', cardAlt: 'rgba(16,61,48,0.06)', border: 'rgba(16,61,48,0.10)',
-    text: '#0F2A22', muted: '#5E7A70', input: 'rgba(255,255,255,0.85)',
-    accent: '#0F5A45', accentText: '#FFFFFF', accentSoft: 'rgba(15,90,69,0.10)',
-    danger: '#C2410C', dangerSoft: 'rgba(194,65,12,0.10)', warn: '#B45309', info: '#0E7490',
+    bg: '#0A1619', card: '#0F1F23', cardAlt: '#15292E', border: 'rgba(234,247,250,0.08)',
+    text: '#EAF7FA', muted: '#93B8C2', input: '#0C1A1E',
+    accent: '#5EEAD4', accentText: '#032722', accentSoft: 'rgba(94,234,212,0.14)',
+    danger: '#FB7185', dangerSoft: 'rgba(251,113,133,0.14)', warn: '#FCD34D', info: '#93C5FD',
   },
   aurora: {
     id: 'aurora', name: 'Aurora', dark: true,
-    gradient: ['#0D0B1E', '#1B1440', '#0F2A3A'],
-    bg: '#120F2A', card: 'rgba(255,255,255,0.06)', cardAlt: 'rgba(255,255,255,0.09)', border: 'rgba(255,255,255,0.12)',
-    text: '#F1EEFF', muted: '#A39CC7', input: 'rgba(0,0,0,0.25)',
-    accent: '#A78BFA', accentText: '#140A33', accentSoft: 'rgba(167,139,250,0.17)',
-    danger: '#F472B6', dangerSoft: 'rgba(244,114,182,0.16)', warn: '#FBBF24', info: '#67E8F9',
+    bg: '#0E0D16', card: '#15131F', cardAlt: '#1C1A28', border: 'rgba(241,238,255,0.08)',
+    text: '#F1EEFF', muted: '#A39CC7', input: '#110F1A',
+    accent: '#A78BFA', accentText: '#140A33', accentSoft: 'rgba(167,139,250,0.14)',
+    danger: '#F472B6', dangerSoft: 'rgba(244,114,182,0.14)', warn: '#FBBF24', info: '#67E8F9',
   },
   ember: {
     id: 'ember', name: 'Ember', dark: true,
-    gradient: ['#140B07', '#2A140B', '#1A0F14'],
-    bg: '#180D08', card: 'rgba(255,255,255,0.06)', cardAlt: 'rgba(255,255,255,0.09)', border: 'rgba(255,255,255,0.11)',
-    text: '#FFF3EA', muted: '#BFA08E', input: 'rgba(0,0,0,0.28)',
-    accent: '#FB923C', accentText: '#2A1003', accentSoft: 'rgba(251,146,60,0.16)',
-    danger: '#F87171', dangerSoft: 'rgba(248,113,113,0.15)', warn: '#FACC15', info: '#7DD3FC',
+    bg: '#14100D', card: '#1B1512', cardAlt: '#241C17', border: 'rgba(255,243,234,0.08)',
+    text: '#FFF3EA', muted: '#BFA08E', input: '#17120F',
+    accent: '#FB923C', accentText: '#2A1003', accentSoft: 'rgba(251,146,60,0.14)',
+    danger: '#F87171', dangerSoft: 'rgba(248,113,113,0.14)', warn: '#FACC15', info: '#7DD3FC',
   },
   forest: {
     id: 'forest', name: 'Forest', dark: true,
-    gradient: ['#04140E', '#0A2419', '#0C1F1C'],
-    bg: '#061A12', card: 'rgba(255,255,255,0.055)', cardAlt: 'rgba(255,255,255,0.085)', border: 'rgba(255,255,255,0.10)',
-    text: '#E8F5EE', muted: '#8FB3A2', input: 'rgba(0,0,0,0.25)',
-    accent: '#86EFAC', accentText: '#052012', accentSoft: 'rgba(134,239,172,0.15)',
+    bg: '#0A120E', card: '#101A15', cardAlt: '#16221C', border: 'rgba(232,245,238,0.08)',
+    text: '#E8F5EE', muted: '#8FB3A2', input: '#0C1611',
+    accent: '#86EFAC', accentText: '#052012', accentSoft: 'rgba(134,239,172,0.14)',
     danger: '#FCA5A5', dangerSoft: 'rgba(252,165,165,0.14)', warn: '#FDE68A', info: '#A5B4FC',
+  },
+  sage: {
+    id: 'sage', name: 'Sage', dark: false,
+    bg: '#F2F5F2', card: '#FFFFFF', cardAlt: '#E9EFEA', border: 'rgba(15,42,34,0.08)',
+    text: '#0F2A22', muted: '#5E7A70', input: '#FFFFFF',
+    accent: '#0F5A45', accentText: '#FFFFFF', accentSoft: 'rgba(15,90,69,0.10)',
+    danger: '#C2410C', dangerSoft: 'rgba(194,65,12,0.10)', warn: '#B45309', info: '#0E7490',
   },
   mist: {
     id: 'mist', name: 'Mist', dark: false,
-    gradient: ['#EEF2FB', '#E3EBF8', '#F3EEF8'],
-    bg: '#EDF1FA', card: 'rgba(255,255,255,0.75)', cardAlt: 'rgba(30,41,82,0.05)', border: 'rgba(30,41,82,0.10)',
-    text: '#141B33', muted: '#626C8A', input: 'rgba(255,255,255,0.9)',
+    bg: '#F4F6FA', card: '#FFFFFF', cardAlt: '#ECEFF5', border: 'rgba(20,27,51,0.08)',
+    text: '#141B33', muted: '#626C8A', input: '#FFFFFF',
     accent: '#4F46E5', accentText: '#FFFFFF', accentSoft: 'rgba(79,70,229,0.10)',
     danger: '#DC2626', dangerSoft: 'rgba(220,38,38,0.09)', warn: '#C2410C', info: '#0284C7',
   },
 };
+
+/** Mix two #RRGGBB colours (t = share of b). */
+function mix(a: string, b: string, t: number): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Glass: a soft tone shift in the background (bg → a hint of the accent → bg) with see-through
+ * cards on top. No glows, no blobs. Works with any theme.
+ */
+export function withGlass(p: Palette): Palette {
+  const hint = mix(p.bg, p.accent, p.dark ? 0.09 : 0.06);
+  return {
+    ...p,
+    gradient: [p.bg, hint, p.bg],
+    card: p.dark ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.62)',
+    cardAlt: p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)',
+    border: p.dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
+    input: p.dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.8)',
+  };
+}
 
 export const THEME_ORDER: ThemeId[] = ['onyx', 'midnight', 'graphite', 'ocean', 'lagoon', 'aurora', 'ember', 'forest', 'paper', 'blush', 'sage', 'mist'];
 
@@ -143,17 +160,22 @@ export function tint(hex: string, alpha: number): string {
 }
 
 const STORAGE_KEY = 'theme-id';
+const GLASS_KEY = 'theme-glass';
 const isThemeId = (v: unknown): v is ThemeId => typeof v === 'string' && v in THEMES;
 
-type Ctx = { palette: Palette; themeId: ThemeId; setThemeId: (id: ThemeId) => void };
-const ThemeCtx = createContext<Ctx>({ palette: THEMES.onyx, themeId: 'onyx', setThemeId: () => {} });
+type Ctx = { palette: Palette; themeId: ThemeId; setThemeId: (id: ThemeId) => void; glass: boolean; setGlass: (on: boolean) => void };
+const ThemeCtx = createContext<Ctx>({ palette: THEMES.onyx, themeId: 'onyx', setThemeId: () => {}, glass: false, setGlass: () => {} });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeId, setId] = useState<ThemeId>('onyx');
+  const [glass, setGlassState] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((v) => isThemeId(v) && setId(v))
+    AsyncStorage.multiGet([STORAGE_KEY, GLASS_KEY])
+      .then(([[, v], [, g]]) => {
+        if (isThemeId(v)) setId(v);
+        setGlassState(g === '1');
+      })
       .catch(() => {});
   }, []);
 
@@ -162,8 +184,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setId(id);
     AsyncStorage.setItem(STORAGE_KEY, id).catch(() => {});
   }, []);
+  const setGlass = useCallback((on: boolean) => {
+    setGlassState(on);
+    AsyncStorage.setItem(GLASS_KEY, on ? '1' : '0').catch(() => {});
+  }, []);
 
-  const value = useMemo(() => ({ palette: THEMES[themeId], themeId, setThemeId }), [themeId, setThemeId]);
+  const value = useMemo(
+    () => ({ palette: glass ? withGlass(THEMES[themeId]) : THEMES[themeId], themeId, setThemeId, glass, setGlass }),
+    [themeId, setThemeId, glass, setGlass],
+  );
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }
 
@@ -172,8 +201,8 @@ export function useTheme(): Palette {
 }
 
 export function useThemeControl() {
-  const { themeId, setThemeId } = useContext(ThemeCtx);
-  return { themeId, setThemeId };
+  const { themeId, setThemeId, glass, setGlass } = useContext(ThemeCtx);
+  return { themeId, setThemeId, glass, setGlass };
 }
 
 /** Screen background: transparent on gradient themes so the Backdrop shows through. */
@@ -181,5 +210,5 @@ export const screenBg = (c: Palette) => (c.gradient ? 'transparent' : c.bg);
 /** Solid surface for sheets/panels (glass cards are see-through). */
 export const solid = (c: Palette) => (c.gradient ? (c.dark ? '#14161A' : '#FFFFFF') : c.card);
 
-export const radius = { sm: 8, md: 12, lg: 18, pill: 999 };
+export const radius = { sm: 6, md: 10, lg: 16, pill: 999 };
 export const space = (n: number) => n * 4;

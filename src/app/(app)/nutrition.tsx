@@ -192,10 +192,10 @@ export default function Nutrition() {
               { value: tot.f * 9, color: c.warn },
             ]}
           >
-            <CountUp value={Math.abs(Math.round(remaining))} style={{ color: remaining < 0 ? c.danger : c.text, fontSize: 22, fontWeight: '900' }} />
-            <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>{remaining < 0 ? 'OVER' : 'LEFT'}</Text>
+            <CountUp value={Math.abs(Math.round(remaining))} style={{ color: remaining < 0 ? c.danger : c.text, fontSize: 22, fontWeight: '500' }} />
+            <Text style={{ color: c.muted, fontSize: 10, fontWeight: '500' }}>{remaining < 0 ? 'over' : 'left'}</Text>
           </Donut>
-          <View style={{ flex: 1, gap: 6 }}>
+          <View style={{ flex: 1, gap: 8 }}>
             <Muted>Goal {calT} − Food {Math.round(tot.cal)} = {Math.round(remaining)}</Muted>
             <Macro label="Protein" g={tot.p} target={proT} color={c.info} />
             <Macro label="Carbs" g={tot.c} color={c.accent} />
@@ -205,14 +205,14 @@ export default function Nutrition() {
         <Progress label="Calories" value={tot.cal} max={calT} />
         <Progress label="Protein" value={tot.p} max={proT} unit="g" color={c.info} />
         <Row style={{ justifyContent: 'space-between' }}>
-          <Muted>🔥 Logging streak: {streak} day{streak === 1 ? '' : 's'}</Muted>
+          <Muted>Logging streak · {streak} day{streak === 1 ? '' : 's'}</Muted>
           <Pressable onPress={() => router.push('/goal-coach' as never)}>
-            <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13 }}>Adjust goals</Text>
+            <Text style={{ color: c.accent, fontWeight: '500', fontSize: 13 }}>Adjust goals</Text>
           </Pressable>
         </Row>
       </Card>
 
-      <Row gap={10}>
+      <Row gap={12}>
         <Btn title="AI estimate" icon="sparkles" onPress={() => setAiOpen(true)} style={{ flex: 1 }} />
         <Btn title="Copy yesterday" icon="copy-outline" variant="secondary" onPress={copyYesterday} />
       </Row>
@@ -223,17 +223,17 @@ export default function Nutrition() {
             <H2>Recent foods</H2>
             <Muted>adds to {MEAL_TYPES.find((t) => t.value === draft.meal_type)?.label}</Muted>
           </Row>
-          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {MEAL_TYPES.map((t) => (
               <Chip key={t.value} label={t.label} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
             ))}
           </Row>
           {recent.map((m) => (
             <Pressable key={m.id} onPress={() => addAgain(m)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Row gap={10} style={{ paddingVertical: 4 }}>
+              <Row gap={12} style={{ paddingVertical: 4 }}>
                 <Ionicons name="add-circle" size={22} color={c.accent} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '700' }} numberOfLines={1}>{m.meal_name}</Text>
+                  <Text style={{ color: c.text, fontWeight: '500' }} numberOfLines={1}>{m.meal_name}</Text>
                   <Muted>{Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}</Muted>
                 </View>
               </Row>
@@ -244,7 +244,7 @@ export default function Nutrition() {
 
       <Card>
         <H2>Quick add calories</H2>
-        <Row gap={10}>
+        <Row gap={12}>
           <Field containerStyle={{ flex: 1 }} value={quickKcal} onChangeText={setQuickKcal} keyboardType="decimal-pad" placeholder="e.g. 250" returnKeyType="done" onSubmitEditing={quickAdd} />
           <Btn title="Add" icon="add" onPress={quickAdd} />
         </Row>
@@ -252,13 +252,13 @@ export default function Nutrition() {
 
       <Card>
         <H2>Meals</H2>
-        {meals.length === 0 ? <Empty text="Nothing logged for this day." icon="restaurant-outline" /> : null}
+        {meals.length === 0 ? <Empty text="Nothing logged for this day" icon="restaurant-outline" /> : null}
         {groups.map((g) => (
           <View key={g.key} style={{ gap: 4 }}>
             <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
-              <Row gap={6}>
+              <Row gap={8}>
                 <Ionicons name={g.icon as never} size={15} color={c.accent} />
-                <Text style={{ color: c.accent, fontWeight: '800', fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6 }}>{g.label}</Text>
+                <Text style={{ color: c.accent, fontWeight: '600', fontSize: 13 }}>{g.label}</Text>
               </Row>
               <Muted>
                 {Math.round(sum(g.items, (m) => m.calories))} kcal · P {Math.round(sum(g.items, (m) => m.protein))}
@@ -267,8 +267,8 @@ export default function Nutrition() {
             {g.items.map((m) => (
               <Row key={m.id} style={{ paddingVertical: 4 }}>
                 <View style={{ flex: 1 }}>
-                  <Row gap={6}>
-                    <Text style={{ color: c.text, fontWeight: '700', fontSize: 15, flexShrink: 1 }}>{m.meal_name}</Text>
+                  <Row gap={8}>
+                    <Text style={{ color: c.text, fontWeight: '500', fontSize: 15, flexShrink: 1 }}>{m.meal_name}</Text>
                     {m.ai_estimated ? <Ionicons name="sparkles" size={12} color={c.accent} /> : null}
                   </Row>
                   <Muted>
@@ -323,7 +323,7 @@ function Macro({ label, g, target, color }: { label: string; g: number; target?:
   return (
     <Row gap={8}>
       <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />
-      <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>{label}</Text>
+      <Text style={{ color: c.text, fontWeight: '500', flex: 1 }}>{label}</Text>
       <Text style={{ color: c.muted, fontVariant: ['tabular-nums'] }}>
         {Math.round(g)}
         {target ? ` / ${target}` : ''} g
@@ -362,7 +362,7 @@ function LockedFood() {
           <View style={{ width: 84, height: 84, borderRadius: 28, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="lock-closed" size={38} color={c.accent} />
           </View>
-          <Text style={{ color: c.text, fontSize: 24, fontWeight: '900', textAlign: 'center' }}>Set your goals to unlock Food</Text>
+          <Text style={{ color: c.text, fontSize: 24, fontWeight: '500', textAlign: 'center' }}>Set your goals to start tracking food</Text>
           <Muted style={{ textAlign: 'center', maxWidth: 420 }}>
             Calories only mean something against a target. Let Kai build one from your body and goal (2 minutes), or type your own.
           </Muted>
@@ -374,7 +374,7 @@ function LockedFood() {
       ) : (
         <Card>
           <H2>Your daily targets</H2>
-          <Row gap={10}>
+          <Row gap={12}>
             <Field containerStyle={{ flex: 1 }} label="Calories" value={kcal} onChangeText={setKcal} keyboardType="number-pad" />
             <Field containerStyle={{ flex: 1 }} label="Protein g" value={protein} onChangeText={setProtein} keyboardType="number-pad" />
           </Row>
@@ -387,18 +387,18 @@ function LockedFood() {
 
 function MealFields({ draft, set }: { draft: Draft; set: (k: keyof Draft) => (v: string) => void }) {
   return (
-    <View style={{ gap: 10 }}>
-      <Row gap={6} style={{ flexWrap: 'wrap' }}>
+    <View style={{ gap: 12 }}>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {MEAL_TYPES.map((t) => (
           <Chip key={t.value} label={t.label} icon={t.icon as never} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
         ))}
       </Row>
       <Field label="Meal" value={draft.meal_name} onChangeText={set('meal_name')} placeholder="Chicken shawarma plate" />
-      <Row gap={10}>
+      <Row gap={12}>
         <Field containerStyle={{ flex: 1 }} label="Kcal" value={draft.calories} onChangeText={set('calories')} keyboardType="decimal-pad" placeholder="0" />
         <Field containerStyle={{ flex: 1 }} label="Protein g" value={draft.protein} onChangeText={set('protein')} keyboardType="decimal-pad" placeholder="0" />
       </Row>
-      <Row gap={10}>
+      <Row gap={12}>
         <Field containerStyle={{ flex: 1 }} label="Carbs g" value={draft.carb} onChangeText={set('carb')} keyboardType="decimal-pad" placeholder="0" />
         <Field containerStyle={{ flex: 1 }} label="Fat g" value={draft.fat} onChangeText={set('fat')} keyboardType="decimal-pad" placeholder="0" />
       </Row>
@@ -492,7 +492,7 @@ function AiModal({
             borderColor: c.border,
           }}
         >
-          <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
             <Row style={{ justifyContent: 'space-between' }}>
               <H2>Estimate with AI</H2>
               <IconBtn name="close" onPress={onClose} color={c.text} label="Close" />
