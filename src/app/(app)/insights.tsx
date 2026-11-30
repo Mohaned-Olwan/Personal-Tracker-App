@@ -11,7 +11,8 @@ import { periodDaySet } from '@/lib/reminders';
 import { fmtCompact, fmtMoney, prayersDone, sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
-import type { PrayerRow } from '@/lib/types';
+import { isDueOn } from '@/lib/habitSchedule';
+import type { Habit, PrayerRow } from '@/lib/types';
 import { useLoader } from '@/lib/useLoader';
 
 type Range = 7 | 30 | 90;
@@ -35,7 +36,7 @@ export default function Insights() {
       q('water_logs', 'log_date,amount_ml'),
       q('sleep', 'log_date,sleep_hours'),
       q('training', 'log_date,weight,reps'),
-      supabase.from('habits').select('id').eq('is_active', true),
+      supabase.from('habits').select('*').eq('is_active', true),
       q('habit_logs', 'log_date,habit_id,completed'),
       q('body_logs', 'log_date,weight_kg'),
       q('finance', 'log_date,income,expenses'),
@@ -78,9 +79,19 @@ export default function Insights() {
   const trainDaysPrev = by(r.training, prev, (x) => +x.weight * +x.reps).filter((v) => v > 0).length;
   // habits
   const nHabits = (r.habits ?? []).length;
-  const habitPct = days.map((d) => (nHabits ? (r.hlogs ?? []).filter((l) => l.log_date === d && l.completed).length / nHabits : 0));
-  const habitAvg = nHabits ? sum(habitPct, (x) => x) / habitPct.length : 0;
-  const habitPrev = nHabits ? sum(prev.map((d) => (r.hlogs ?? []).filter((l) => l.log_date === d && l.completed).length / nHabits), (x) => x) / prev.length : 0;
+  // completion = done / habits on that day's list (rest days of 3×/week or specific-day habits don't count)
+  const doneSet = new Set((r.hlogs ?? []).filter((l) => l.completed).map((l) => `${l.habit_id}|${l.log_date}`));
+  const dayPct = (d: string) => {
+    const due = (r.habits ?? []).filter((h: Habit) => isDueOn(h, d, (x) => doneSet.has(`${h.id}|${x}`)));
+    return due.length ? due.filter((h: Habit) => doneSet.has(`${h.id}|${d}`)).length / due.length : null;
+  };
+  const avgOf = (xs: (number | null)[]) => {
+    const v = xs.filter((x): x is number => x != null);
+    return v.length ? sum(v, (x) => x) / v.length : 0;
+  };
+  const habitPct = days.map((d) => dayPct(d) ?? 0);
+  const habitAvg = avgOf(days.map(dayPct));
+  const habitPrev = avgOf(prev.map(dayPct));
   // weight
   const wMap = new Map((r.body ?? []).filter((b) => b.weight_kg != null).map((b) => [b.log_date, Number(b.weight_kg)]));
   const weights = days.map((d) => wMap.get(d) ?? null);

@@ -12,6 +12,7 @@ import { supabase } from './supabase';
 
 /** Real calendar date (reminders follow the clock, not the night-shift day boundary). */
 export const calendarToday = () => toYMD(new Date());
+import { isScheduled } from './habitSchedule';
 import { moduleOn } from './nav';
 import type { Habit, Medication, MedLog, Profile, Task } from './types';
 
@@ -147,7 +148,7 @@ export function daySchedule(p: Profile, ymd: string, ctx: ScheduleCtx = EMPTY_CT
   // Habits with a daily time: optional early heads-up + the alarm itself.
   if (moduleOn(p, 'habits') && p.notif_habits) {
     for (const h of ctx.habits) {
-      if (!h.is_active || !h.reminder_time) continue;
+      if (!h.is_active || !h.reminder_time || !isScheduled(h, ymd)) continue;
       const d = at(ymd, h.reminder_time);
       if (!d) continue;
       if (h.reminder_offset_min > 0)

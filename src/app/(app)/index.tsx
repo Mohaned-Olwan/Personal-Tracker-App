@@ -19,6 +19,7 @@ import {
   hasGoals,
   PRAYERS,
   type Debt,
+  type Habit,
   type HabitStopLog,
   type HabitToStop,
   type Medication,
@@ -26,6 +27,7 @@ import {
   type PrayerRow,
   type Task,
 } from '@/lib/types';
+import { isDueOn, weekStartOf } from '@/lib/habitSchedule';
 import { must, useLoader } from '@/lib/useLoader';
 import { syncWidget } from '@/widgets/sync';
 
@@ -72,8 +74,8 @@ export default function Home() {
       await Promise.all([
         supabase.from('calories').select('calories,protein').eq('log_date', t),
         supabase.from('water_logs').select('amount_ml').eq('log_date', t),
-        supabase.from('habits').select('id').eq('is_active', true),
-        supabase.from('habit_logs').select('habit_id').eq('log_date', t).eq('completed', true),
+        supabase.from('habits').select('*').eq('is_active', true),
+        supabase.from('habit_logs').select('habit_id,log_date').gte('log_date', weekStartOf(t)).lte('log_date', t).eq('completed', true),
         supabase.from('medications').select('*').eq('is_active', true),
         supabase.from('med_logs').select('med_id,slot_time').eq('log_date', cal),
         supabase.from('tasks').select('*').eq('is_completed', false),
@@ -95,8 +97,12 @@ export default function Home() {
       protein: sum(must(meals) as { protein: number }[], (m) => m.protein),
       mealsToday: (meals.data ?? []).length,
       water: sum((water.data ?? []) as { amount_ml: number }[], (w) => w.amount_ml),
-      habitsTotal: (habits.data ?? []).length,
-      habitsDone: new Set((hlogs.data ?? []).map((l: { habit_id: string }) => l.habit_id)).size,
+      ...(() => {
+        // only habits that are on today's list (a 3×/week gym habit doesn't count on rest days)
+        const done = new Set(((hlogs.data ?? []) as { habit_id: string; log_date: string }[]).map((l) => `${l.habit_id}|${l.log_date}`));
+        const due = ((habits.data ?? []) as Habit[]).filter((h) => isDueOn(h, t, (d) => done.has(`${h.id}|${d}`)));
+        return { habitsTotal: due.length, habitsDone: due.filter((h) => done.has(`${h.id}|${t}`)).length };
+      })(),
       meds: (meds.data as Medication[]) ?? [],
       medTaken: new Set(((mlogs.data ?? []) as { med_id: string; slot_time: string }[]).map((l) => `${l.med_id}|${l.slot_time}`)),
       tasks: (tasks.data as Task[]) ?? [],

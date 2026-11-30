@@ -132,11 +132,20 @@ Deno.serve(async (req) => {
 
     // --- habit alarms (+ optional heads-up) ---
     if (p.notif_habits && on("habits")) {
-      const { data: hs } = await sb.from("habits").select("id,habit_name,reminder_time,reminder_offset_min")
+      const { data: hs } = await sb.from("habits").select("id,habit_name,reminder_time,reminder_offset_min,frequency,times_per_week,days_of_week")
         .eq("user_id", p.user_id).eq("is_active", true).not("reminder_time", "is", null);
+      const dow = new Date(ymd + "T12:00:00Z").getUTCDay(); // 0 = Sunday
+      const monday = addDaysYMD(ymd, -((dow + 6) % 7));
       for (const h of hs ?? []) {
         const m = hm(h.reminder_time);
         if (m == null) continue;
+        // follow the habit's schedule: specific weekdays, or N× a week until the target is met
+        if (h.frequency === "days" && (h.days_of_week ?? []).length && !(h.days_of_week ?? []).includes(dow)) continue;
+        if (h.frequency === "weekly") {
+          const { count: wk } = await sb.from("habit_logs").select("id", { count: "exact", head: true })
+            .eq("habit_id", h.id).eq("completed", true).gte("log_date", monday).lte("log_date", ymd);
+          if ((wk ?? 0) >= (h.times_per_week ?? 3)) continue;
+        }
         const off = h.reminder_offset_min ?? 0;
         if (off > 0 && inWindow((m - off + 1440) % 1440))
           due.push({ slot: `${ymd}:habit-pre:${h.id}`, title: `⏳ ${h.habit_name} in ${off} min`, body: "Heads up — get ready.", url: "/habits" });

@@ -190,6 +190,9 @@ export type Habit = {
   sort_order: number;
   reminder_time: string | null; // 'HH:MM:SS' from Postgres
   reminder_offset_min: number;
+  frequency: 'daily' | 'weekly' | 'days';
+  times_per_week: number | null;
+  days_of_week: number[];
 };
 export type HabitLog = {
   id?: string;

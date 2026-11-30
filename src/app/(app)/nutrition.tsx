@@ -42,6 +42,7 @@ export default function Nutrition() {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [history, setHistory] = useState<Meal[]>([]);
   const [quickKcal, setQuickKcal] = useState('');
+  const [quickProtein, setQuickProtein] = useState('');
   const [draft, setDraft] = useState<Draft>(blank);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aiFlag, setAiFlag] = useState(false);
@@ -107,9 +108,14 @@ export default function Nutrition() {
     yesterday.length ? insertMeals(yesterday, `Copied ${yesterday.length} item${yesterday.length > 1 ? 's' : ''} from yesterday`) : notify('Nothing logged yesterday');
   const quickAdd = async () => {
     const k = num(quickKcal);
-    if (!k) return;
-    await insertMeals([{ meal_name: `Quick add · ${Math.round(k)} kcal`, calories: k }], `+${Math.round(k)} kcal`);
+    const pr = num(quickProtein);
+    if (!k && !pr) return;
+    await insertMeals(
+      [{ meal_name: `Quick add · ${Math.round(k)} kcal${pr ? ` · ${Math.round(pr)} g protein` : ''}`, calories: k, protein: pr }],
+      `+${Math.round(k)} kcal${pr ? ` · +${Math.round(pr)} g protein` : ''}`,
+    );
     setQuickKcal('');
+    setQuickProtein('');
   };
 
   const calT = profile?.calories_target ?? 2000;
@@ -217,39 +223,36 @@ export default function Nutrition() {
         <Btn title="Copy yesterday" icon="copy-outline" variant="secondary" onPress={copyYesterday} />
       </Row>
 
-      {recent.length ? (
-        <Card>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <H2>Recent foods</H2>
-            <Muted>adds to {MEAL_TYPES.find((t) => t.value === draft.meal_type)?.label}</Muted>
-          </Row>
-          <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            {MEAL_TYPES.map((t) => (
-              <Chip key={t.value} label={t.label} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
-            ))}
-          </Row>
-          {recent.map((m) => (
-            <Pressable key={m.id} onPress={() => addAgain(m)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Row gap={12} style={{ paddingVertical: 4 }}>
-                <Ionicons name="add-circle" size={22} color={c.accent} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '500' }} numberOfLines={1}>{m.meal_name}</Text>
-                  <Muted>{Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}</Muted>
-                </View>
-              </Row>
-            </Pressable>
-          ))}
-        </Card>
-      ) : null}
+
+
+
 
       <Card>
-        <H2>Quick add calories</H2>
-        <Row gap={12}>
-          <Field containerStyle={{ flex: 1 }} value={quickKcal} onChangeText={setQuickKcal} keyboardType="decimal-pad" placeholder="e.g. 250" returnKeyType="done" onSubmitEditing={quickAdd} />
+        <H2>Quick add</H2>
+        <Row gap={12} style={{ alignItems: 'flex-end' }}>
+          <Field containerStyle={{ flex: 1 }} label="Kcal" value={quickKcal} onChangeText={setQuickKcal} keyboardType="decimal-pad" placeholder="250" returnKeyType="next" />
+          <Field containerStyle={{ flex: 1 }} label="Protein g" value={quickProtein} onChangeText={setQuickProtein} keyboardType="decimal-pad" placeholder="0" returnKeyType="done" onSubmitEditing={quickAdd} />
           <Btn title="Add" icon="add" onPress={quickAdd} />
         </Row>
       </Card>
-
+      <Card>
+        <H2>{editingId ? 'Edit meal' : 'Log manually'}</H2>
+        <MealFields draft={draft} set={set} />
+        <Row>
+          <Btn title={editingId ? 'Update' : 'Add meal'} onPress={save} loading={saving} style={{ flex: 1 }} />
+          {editingId ? (
+            <Btn
+              title="Cancel"
+              variant="secondary"
+              onPress={() => {
+                setEditingId(null);
+                setDraft(blank());
+                setAiFlag(false);
+              }}
+            />
+          ) : null}
+        </Row>
+      </Card>
       <Card>
         <H2>Meals</H2>
         {meals.length === 0 ? <Empty text="Nothing logged for this day" icon="restaurant-outline" /> : null}
@@ -283,26 +286,30 @@ export default function Nutrition() {
           </View>
         ))}
       </Card>
-
-      <Card>
-        <H2>{editingId ? 'Edit meal' : 'Log manually'}</H2>
-        <MealFields draft={draft} set={set} />
-        <Row>
-          <Btn title={editingId ? 'Update' : 'Add meal'} onPress={save} loading={saving} style={{ flex: 1 }} />
-          {editingId ? (
-            <Btn
-              title="Cancel"
-              variant="secondary"
-              onPress={() => {
-                setEditingId(null);
-                setDraft(blank());
-                setAiFlag(false);
-              }}
-            />
-          ) : null}
-        </Row>
-      </Card>
-
+      {recent.length ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Recent foods</H2>
+            <Muted>adds to {MEAL_TYPES.find((t) => t.value === draft.meal_type)?.label}</Muted>
+          </Row>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {MEAL_TYPES.map((t) => (
+              <Chip key={t.value} label={t.label} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
+            ))}
+          </Row>
+          {recent.map((m) => (
+            <Pressable key={m.id} onPress={() => addAgain(m)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Row gap={12} style={{ paddingVertical: 4 }}>
+                <Ionicons name="add-circle" size={22} color={c.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.text, fontWeight: '500' }} numberOfLines={1}>{m.meal_name}</Text>
+                  <Muted>{Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}</Muted>
+                </View>
+              </Row>
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
       <AiModal
         visible={aiOpen}
         date={date}

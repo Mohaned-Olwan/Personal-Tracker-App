@@ -28,6 +28,7 @@ import { useAuth } from '@/lib/auth';
 import { useKeyboardHeight } from '@/lib/keyboard';
 import { rescheduleSoon } from '@/lib/reminders';
 import { addDays, fromYMD, lastNDays, prettyDate, today, weekday } from '@/lib/date';
+import { freqOf, habitStreak, isDueOn, isScheduled, scheduleLabel, WEEK_ORDER, WEEKDAYS, weekCount, weekStartOf } from '@/lib/habitSchedule';
 import { cleanStreak } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
 import { HABIT_COLORS, solid, tint, useTheme } from '@/lib/theme';
@@ -88,7 +89,12 @@ export default function Habits() {
     return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   }, [date]);
 
-  const dayProgress = (d: string) => (habits.length ? habits.filter((h) => isDone(h, logOf(h.id, d))).length / habits.length : 0);
+  const doneFn = (h: Habit) => (d: string) => isDone(h, logOf(h.id, d));
+  // Rings count only habits that are on that day's list (gym 3×/week isn't "missed" on a rest day).
+  const dayProgress = (d: string) => {
+    const due = habits.filter((h) => isDueOn(h, d, doneFn(h)));
+    return due.length ? due.filter((h) => isDone(h, logOf(h.id, d))).length / due.length : 0;
+  };
 
   const writeLog = async (h: Habit, patch: Partial<HabitLog>) => {
     const cur = logOf(h.id, date);
@@ -160,22 +166,38 @@ export default function Habits() {
       {habits.map((h) => {
         const l = logOf(h.id, date);
         const done = isDone(h, l);
-        const s = streaks.find((x) => x.habit_id === h.id);
-        const eff = s ? Math.round((s.total_completed / Math.max(1, s.days_tracked)) * 100) : 0;
+        const f = freqOf(h);
+        const dn = doneFn(h);
+        // Daily habits: exact numbers from the database view. Others: worked out here, following the schedule.
+        const v = streaks.find((x) => x.habit_id === h.id);
+        const created = h.created_at.slice(0, 10);
+        const st =
+          f === 'daily' && v
+            ? { current: v.current_streak, best: v.best_streak, unit: 'day' as const, rate: v.total_completed / Math.max(1, v.days_tracked) }
+            : habitStreak(h, dn, t, created > gridStart ? created : gridStart);
+        const unit = (n: number) => `${n} ${st.unit}${n === 1 ? '' : 's'}`;
+        const rest = !isScheduled(h, date) && !done;
+        const weekEnd = addDays(weekStartOf(date), 6);
+        const thisWeek = f === 'weekly' ? weekCount(date, dn, weekEnd > t ? t : weekEnd) : 0;
         return (
-          <Card key={h.id} style={{ gap: 12 }}>
+          <Card key={h.id} style={{ gap: 12, opacity: rest ? 0.6 : 1 }}>
             <Row gap={12}>
-              <Pressable onPress={() => setEditing(h)} style={{ width: 44, height: 44, borderRadius: 21, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setEditing(h)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={h.icon as IconName} size={21} color={h.color} />
               </Pressable>
               <Pressable onPress={() => setEditing(h)} style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }} numberOfLines={1}>{h.habit_name}</Text>
                 <Text style={{ color: c.muted, fontSize: 12 }}>
-                  {h.goal_type === 'count' ? `${Number(l?.count ?? 0)}/${Number(h.target_count ?? 0)} ${h.unit ?? ''} · ` : ''}
-                  Streak {s?.current_streak ?? 0} · Best {s?.best_streak ?? 0} · {eff}%
+                  {rest ? 'Rest day · ' : ''}
+                  {scheduleLabel(h)}
+                  {f === 'weekly' ? ` · ${thisWeek}/${h.times_per_week ?? 3} this week` : ''}
+                  {h.goal_type === 'count' ? ` · ${Number(l?.count ?? 0)}/${Number(h.target_count ?? 0)} ${h.unit ?? ''}` : ''}
+                </Text>
+                <Text style={{ color: c.muted, fontSize: 12 }}>
+                  Streak {unit(st.current)} · Best {unit(st.best)} · {Math.round(st.rate * 100)}%
                 </Text>
               </Pressable>
-              <Pressable onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 16, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={l?.note ? 'document-text' : 'document-text-outline'} size={17} color={l?.note ? h.color : c.muted} />
               </Pressable>
               <Pressable
@@ -396,12 +418,18 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
   const [type, setType] = useState<'check' | 'count'>('check');
   const [target, setTarget] = useState('');
   const [unit, setUnit] = useState('');
+  const [freq, setFreq] = useState<'daily' | 'weekly' | 'days'>('daily');
+  const [perWeek, setPerWeek] = useState(3);
+  const [days, setDays] = useState<number[]>([]);
   const [timed, setTimed] = useState(false);
   const [time, setTime] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   React.useEffect(() => {
     if (!habit) return;
+    setFreq(habit.frequency ?? 'daily');
+    setPerWeek(habit.times_per_week ?? 3);
+    setDays(habit.days_of_week ?? []);
     setTimed(!!habit.reminder_time);
     setTime(habit.reminder_time ? habit.reminder_time.slice(0, 5) : null);
     setOffset(habit.reminder_offset_min ?? 0);
@@ -416,12 +444,14 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
   const save = async () => {
     if (!name.trim()) return notify('Name is required');
     if (type === 'count' && !num(target)) return notify('Set a daily target number');
-    if (timed && !time) return notify('Pick the time for the daily alarm');
+    if (timed && !time) return notify('Pick the time for the alarm');
+    if (freq === 'days' && !days.length) return notify('Pick at least one day');
     setBusy(true);
     const row = {
       habit_name: name.trim(), color, icon, goal_type: type,
       target_count: type === 'count' ? num(target) : null, unit: type === 'count' ? unit.trim() || null : null,
       reminder_time: timed ? time : null, reminder_offset_min: timed ? offset : 0,
+      frequency: freq, times_per_week: freq === 'weekly' ? perWeek : null, days_of_week: freq === 'days' ? [...days].sort() : [],
     };
     const res = habit?.id ? await supabase.from('habits').update(row).eq('id', habit.id) : await supabase.from('habits').insert({ ...row, user_id: uid, is_active: true });
     setBusy(false);
@@ -447,17 +477,47 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
           <Field containerStyle={{ flex: 1 }} label="Unit" value={unit} onChangeText={setUnit} placeholder="steps" />
         </Row>
       ) : null}
+      <Label>How often</Label>
+      <Segmented<'daily' | 'weekly' | 'days'>
+        value={freq}
+        onChange={setFreq}
+        options={[
+          { value: 'daily', label: 'Every day' },
+          { value: 'weekly', label: 'Times a week' },
+          { value: 'days', label: 'Specific days' },
+        ]}
+      />
+      {freq === 'weekly' ? (
+        <View style={{ gap: 8 }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Chip key={n} label={`${n}×`} active={perWeek === n} onPress={() => setPerWeek(n)} />
+            ))}
+          </Row>
+          <Muted>Any days you like. The streak counts weeks where you hit {perWeek}×, and rest days never break it</Muted>
+        </View>
+      ) : null}
+      {freq === 'days' ? (
+        <View style={{ gap: 8 }}>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {WEEK_ORDER.map((d) => (
+              <Chip key={d} label={WEEKDAYS[d]} active={days.includes(d)} onPress={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])} />
+            ))}
+          </Row>
+          <Muted>Only these days count. Other days are rest days and never break the streak</Muted>
+        </View>
+      ) : null}
       <Label>Timed habit</Label>
       <Pressable onPress={() => setTimed(!timed)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Check checked={timed} onPress={() => setTimed(!timed)} color={color} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontWeight: '500' }}>Ring an alarm every day</Text>
+          <Text style={{ color: c.text, fontWeight: '500' }}>{freq === 'days' ? 'Ring an alarm on those days' : freq === 'weekly' ? 'Ring an alarm until the week is done' : 'Ring an alarm every day'}</Text>
           <Muted>For habits with a set time, like gym at 6 PM or reading at 10 PM</Muted>
         </View>
       </Pressable>
       {timed ? (
         <View style={{ gap: 12 }}>
-          <TimeField label="Daily time" value={time} onChange={setTime} defaultValue="18:00" />
+          <TimeField label="Time" value={time} onChange={setTime} defaultValue="18:00" />
           <Label>Heads-up before</Label>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[0, 5, 10, 15, 30, 60].map((m) => (
