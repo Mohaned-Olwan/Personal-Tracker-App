@@ -321,7 +321,7 @@ async function buildContext(sb: SupabaseClient) {
     sb.from("debts").select("person,amount,direction,note,due_date,is_settled").eq("is_settled", false).then((r) => r.data ?? []),
   ]);
   const [habits, stops, streaks, tasks, notes, plan, latestBody] = await Promise.all([
-    sb.from("habits").select("id,habit_name,goal_type,target_count,unit,reminder_time").eq("is_active", true).then((r) => r.data ?? []),
+    sb.from("habits").select("id,habit_name,goal_type,target_count,unit,reminder_time,frequency,times_per_week,days_of_week").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("habits_to_stop").select("id,habit_name,goal_days,created_at").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("habit_streaks").select("habit_name,current_streak,best_streak,total_completed,days_tracked").then((r) => r.data ?? []),
     sb.from("tasks").select("title,notes,category,important,urgent,due_date,due_time,is_completed,completed_at")
@@ -485,6 +485,9 @@ Return ONLY valid JSON with exact keys:
     // ---------------- MODE 2: coach chat ----------------
     if (mode === "chat") {
       const { context, isMuslim, cycle_now } = await buildContext(sb);
+      const prof: any = (context as any).profile ?? {};
+      const hidden: string[] = prof.hidden_tabs ?? [];
+      const noBody = prof.fitness_goal === false;
       const system = `${KAI}
 You coach across their whole life: nutrition, water, training, sleep, medicines, habits, ${isMuslim ? "prayers (period days are excused — never count them as missed), " : ""}tasks (Eisenhower matrix), money & debts and notes.
 Use their real logged data below to give concrete, personalised insight and the single highest-leverage next action.
@@ -492,6 +495,9 @@ Call out inconsistencies honestly but stay constructive. If the question isn't a
 motivation, planning a day), coach them anyway — practical, specific, grounded in what you know about them.
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
+${noBody ? "This person chose NOT to set a weight/training goal. Do not push weight loss, calorie targets, macros or weigh-ins unless they ask. Coach habits, routine, sleep, tasks, money and the rest." : `Their body goal is: ${prof.goal_type ?? "not set"}${prof.trains_gym === false ? " and they don't train at a gym (suggest home/bodyweight training or walking instead of gym sessions)" : ""}.`}
+${hidden.length ? `They switched off these app sections: ${hidden.join(", ")}. Don't ask them to log in those.` : ""}
+Habits have schedules: frequency "daily", "weekly" (times_per_week per Mon-Sun week) or "days" (days_of_week, 0=Sun..6=Sat). A habit not due on a day is a rest day, never a miss.
 ${cycle_now ? CYCLE_COACHING : ""}
 USER DATA (last 14 days in detail, days 15-90 as weekly summaries):
 ${JSON.stringify(context)}`;

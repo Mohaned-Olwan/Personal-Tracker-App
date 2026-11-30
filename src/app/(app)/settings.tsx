@@ -20,6 +20,7 @@ import {
   Screen,
   Segmented,
 } from '@/components/ui';
+import { replayTour } from '@/components/GuidedTour';
 import { toast } from '@/components/motion';
 import { DateField, fmt12, ListPicker, TimeField } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
@@ -60,6 +61,7 @@ export default function Settings() {
   return (
     <Screen>
       <ThemeSection onPick={(id) => save({ theme: id }, `${THEMES[id].name} theme`)} onGlass={(v) => save({ glass_effect: v }, v ? 'Glass on' : 'Glass off')} />
+      <GoalSection p={p} save={save} />
       <TabsSection p={p} save={save} />
       {moduleOn(p, 'nutrition') ? <TargetsSection p={p} latestWeight={latestWeight} save={save} /> : null}
       <ProfileSection p={p} save={save} />
@@ -158,6 +160,42 @@ function ThemeSection({ onPick, onGlass }: { onPick: (id: ThemeId) => void; onGl
           );
         })}
       </Row>
+    </Card>
+  );
+}
+
+/* ---------------- Body goal on/off + tour ---------------- */
+function GoalSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
+  const c = useTheme();
+  const hidden = new Set(p.hidden_tabs ?? []);
+  const setFitness = (on: boolean) => {
+    const h = new Set(hidden);
+    for (const k of ['body', 'nutrition']) on ? h.delete(k) : h.add(k);
+    save({ fitness_goal: on, hidden_tabs: [...h] }, on ? 'Weight & training goal on' : 'Weight & training goal off');
+  };
+  return (
+    <Card>
+      <H2>Your experience</H2>
+      <ToggleRow
+        label="Weight / training goal"
+        sub={p.fitness_goal ? 'Weight tracking, calorie targets and body coaching are on' : 'Off: Kai is a tracker for the rest of your life, without body stats'}
+        value={p.fitness_goal !== false}
+        onChange={setFitness}
+      />
+      {p.fitness_goal !== false ? (
+        <View style={{ gap: 8 }}>
+          <Label>Goal</Label>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {(['cut', 'bulk', 'recomp', 'maintain'] as const).map((g) => (
+              <Chip key={g} label={GOAL_LABELS[g]} active={p.goal_type === g} onPress={() => save({ goal_type: g }, `Goal: ${GOAL_LABELS[g]}`)} />
+            ))}
+          </Row>
+          <Muted>Changing the goal? Update your targets with Kai so calories follow</Muted>
+        </View>
+      ) : null}
+      <ToggleRow label="I train at a gym" sub="Shapes Kai's advice and the Training tab" value={p.trains_gym !== false} onChange={(v) => save({ trains_gym: v }, '')} />
+      <Btn small title="Replay the app tour" variant="ghost" icon="map-outline" onPress={() => replayTour()} />
+      <Text style={{ color: c.muted, fontSize: 12 }}>Switch whole tabs on or off below</Text>
     </Card>
   );
 }
@@ -304,7 +342,7 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
       <Field label="Name" value={name} onChangeText={setName} />
       <Row gap={12}>
         <DateField label="Date of birth" value={dob || null} onChange={(v) => setDob(v ?? '')} minYear={new Date().getFullYear() - 90} maxYear={new Date().getFullYear() - 10} />
-        <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" />
+        {p.fitness_goal !== false ? <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" /> : null}
       </Row>
       <View style={{ gap: 8 }}>
         <Label>Gender</Label>
@@ -318,11 +356,13 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
           ))}
         </Row>
       </View>
-      <View style={{ gap: 8 }}>
-        <Label>Activity level</Label>
-        <Segmented<Activity> value={activity ?? 'medium'} onChange={setActivity} options={ACTIVITY.map((a) => ({ value: a.value, label: a.label }))} />
-        <Muted>{ACTIVITY.find((a) => a.value === activity)?.desc}</Muted>
-      </View>
+      {p.fitness_goal !== false ? (
+        <View style={{ gap: 8 }}>
+          <Label>Activity level</Label>
+          <Segmented<Activity> value={activity ?? 'medium'} onChange={setActivity} options={ACTIVITY.map((a) => ({ value: a.value, label: a.label }))} />
+          <Muted>{ACTIVITY.find((a) => a.value === activity)?.desc}</Muted>
+        </View>
+      ) : null}
       <Btn
         title="Save profile"
         variant="secondary"
@@ -332,7 +372,7 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
           save({ name: name.trim(), dob, gender, religion, height_cm: num(height) || p.height_cm, activity_level: activity }, 'Profile saved');
         }}
       />
-      <Text style={{ color: c.muted, fontSize: 12 }}>Changing activity or body stats? Re-run the coach so your targets follow.</Text>
+      {p.fitness_goal !== false ? <Text style={{ color: c.muted, fontSize: 12 }}>Changing activity or body stats? Re-run the coach so your targets follow.</Text> : null}
     </Card>
   );
 }

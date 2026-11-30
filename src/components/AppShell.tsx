@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
+import { GuidedTour } from './GuidedTour';
 import { useCoachUnread } from '@/lib/coachStore';
 import { useNetStatus } from '@/lib/offline';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
@@ -134,6 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {banner}
           <PageTransition id={pathname}>{children}</PageTransition>
         </View>
+        <GuidedTour />
       </View>
     );
   }
@@ -152,6 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {banner}
         <PageTransition id={pathname}>{children}</PageTransition>
       </Animated.View>
+      <GuidedTour />
 
       {open ? (
         <>

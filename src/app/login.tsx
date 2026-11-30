@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { IntroSlides } from '@/components/IntroSlides';
 import { FadeIn } from '@/components/motion';
 import { Btn, notify } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -19,6 +21,13 @@ export default function Login() {
   const c = useTheme();
   const { signInWithGoogle } = useAuth();
   const [busy, setBusy] = useState(false);
+  // Welcome slides come first, once per device
+  const [welcome, setWelcome] = useState<boolean | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem('welcome-seen')
+      .then((v) => setWelcome(v !== '1'))
+      .catch(() => setWelcome(false));
+  }, []);
 
   const onSignIn = async () => {
     setBusy(true);
@@ -31,8 +40,17 @@ export default function Login() {
     }
   };
 
+  if (welcome === null) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: screenBg(c) }]}>
+      {welcome ? (
+        <IntroSlides
+          onDone={() => {
+            setWelcome(false);
+            AsyncStorage.setItem('welcome-seen', '1').catch(() => {});
+          }}
+        />
+      ) : null}
       <View style={styles.inner}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} />
         <Text style={[styles.title, { color: c.text }]}>Kai</Text>

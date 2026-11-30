@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ProgressRing } from '@/components/charts';
-import { IntroSlides } from '@/components/IntroSlides';
 import { CountUp, FadeIn, tap, toast } from '@/components/motion';
 import { fmt12 } from '@/components/pickers';
 import { Card, H2, Muted, notify, Progress, Row, Screen } from '@/components/ui';
@@ -246,7 +245,6 @@ export default function Home() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      {!p.intro_seen ? <IntroSlides /> : null}
 
       {/* Hero */}
       <FadeIn>

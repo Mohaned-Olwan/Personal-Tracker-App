@@ -56,6 +56,8 @@ export type Profile = {
   notif_habits: boolean;
   notif_meds: boolean;
   glass_effect: boolean;
+  fitness_goal: boolean;
+  trains_gym: boolean;
 };
 
 /** Targets count as "set" once Kai or the user has saved a plan. */
@@ -63,7 +65,7 @@ export const hasGoals = (p: Profile | null) => !!p?.plan_updated_at;
 
 /** A profile is "complete" once the v2 onboarding fields exist. */
 export const isProfileComplete = (p: Profile | null) =>
-  !!p && !!p.name && !!p.dob && !!p.gender && !!p.religion && !!p.height_cm && !!p.activity_level;
+  !!p && !!p.name && !!p.dob && !!p.gender && !!p.religion && (p.fitness_goal === false || (!!p.height_cm && !!p.activity_level));
 
 export type BodyLog = {
   id?: string;

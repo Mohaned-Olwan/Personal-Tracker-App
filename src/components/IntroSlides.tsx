@@ -2,8 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '@/lib/auth';
-import { moduleOn, type ModuleKey } from '@/lib/nav';
+import type { ModuleKey } from '@/lib/nav';
 import { tint, useTheme } from '@/lib/theme';
 import { EASE, tap } from './motion';
 
@@ -68,6 +67,12 @@ const SLIDES: Slide[] = [
     chips: [{ icon: 'arrow-down', text: 'Owed to me' }, { icon: 'arrow-up', text: 'I owe' }],
   },
   {
+    key: 'fits', icon: 'person-circle', color: '#2DD4A3',
+    title: 'Fits your life',
+    body: "Cutting, bulking or not training at all, Kai adapts. Muslims get prayer times, women get a cycle tracker, and you switch off anything you don't need.",
+    chips: [{ icon: 'options', text: 'Pick what to track' }, { icon: 'moon', text: 'Prayer times' }, { icon: 'flower', text: 'Cycle tracker' }],
+  },
+  {
     key: 'prayers', module: 'prayers', icon: 'moon', color: '#2DD4A3',
     title: 'Your prayers',
     body: 'Prayer-time reminders for your location, one-tap check-offs and a full-day streak',
@@ -82,17 +87,20 @@ const SLIDES: Slide[] = [
   {
     key: 'yours', icon: 'color-palette', color: '#5EEAD4',
     title: 'Make it yours',
-    body: "Pick a theme, and switch off any tab you don't need in Settings. Its reminders and insights go away with it.",
+    body: "Pick a theme, and switch off any tab you don't need. Its reminders and insights go away with it. Sign in to start.",
     chips: [{ icon: 'color-palette', text: '12 themes' }, { icon: 'toggle', text: 'Hide tabs' }],
   },
 ];
 
-/** First-run tour. Tap anywhere to go to the next picture; "Skip" ends it. */
-export function IntroSlides() {
+/**
+ * Welcome slides, shown once on this device before signing in.
+ * Tap anywhere to go to the next picture; "Skip" ends it.
+ * (Prayers and Cycle get one combined "Fits your life" slide here, since we don't know you yet.)
+ */
+export function IntroSlides({ onDone }: { onDone: () => void }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
-  const { profile, updateProfile } = useAuth();
-  const slides = SLIDES.filter((s) => !s.module || moduleOn(profile, s.module));
+  const slides = SLIDES.filter((s) => s.key !== 'prayers' && s.key !== 'cycle');
   const [i, setI] = useState(0);
   const [visible, setVisible] = useState(true);
   const v = useRef(new Animated.Value(0)).current;
@@ -104,7 +112,7 @@ export function IntroSlides() {
 
   const finish = () => {
     setVisible(false);
-    updateProfile({ intro_seen: true }).catch(() => {});
+    onDone();
   };
   const next = () => {
     tap();
