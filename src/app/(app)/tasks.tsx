@@ -95,7 +95,7 @@ export default function Tasks() {
             <Row gap={8} style={{ marginTop: 2, flexWrap: 'wrap' }}>
               {!compact ? <Text style={{ color: q.color, fontSize: 11, fontWeight: '600' }}>{q.title}</Text> : null}
               {task.due_date ? (
-                <Text style={{ color: overdue ? c.danger : c.muted, fontSize: 12, fontWeight: overdue ? '700' : '400' }}>
+                <Text style={{ color: overdue ? c.danger : c.muted, fontSize: 12, fontWeight: overdue ? '500' : '400' }}>
                   {overdue ? 'Overdue · ' : ''}
                   {task.due_date === t ? 'Today' : prettyDate(task.due_date)}
                   {task.due_time ? ` · ${fmt12(task.due_time)}` : ''}

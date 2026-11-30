@@ -1,7 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,7 +13,7 @@ import {
 } from 'react-native';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Chip, confirmAsync, IconBtn, Muted, Row } from '@/components/ui';
-import { coachChat, type ChatMessage } from '@/lib/ai';
+import { awaitingRetry, clearCoach, isCoachLoaded, sendToKai, setViewingCoach, useCoach } from '@/lib/coachStore';
 import { useAuth } from '@/lib/auth';
 import { useKeyboardHeight } from '@/lib/keyboard';
 import { useTheme, screenBg } from '@/lib/theme';
@@ -34,59 +33,38 @@ export default function Coach() {
   const c = useTheme();
   const { session, profile } = useAuth();
   const firstName = profile?.name?.split(' ')[0];
-  const key = `coach-history:${session!.user.id}`;
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const chat = useCoach(session!.user.id);
+  const messages = chat.messages;
+  const busy = chat.busy;
   const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
   const kb = useKeyboardHeight();
   // A screen (e.g. the cycle guide) can open Kai with a ready question: /coach?q=...
   const { q } = useLocalSearchParams<{ q?: string }>();
   const sentQ = useRef<string | null>(null);
-  const loaded = useRef(false);
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
 
-  useEffect(() => {
-    AsyncStorage.getItem(key)
-      .then((v) => v && setMessages(JSON.parse(v)))
-      .catch(() => {})
-      .finally(() => {
-        loaded.current = true;
-      });
-  }, [key]);
+  // Tell the store when this screen is on screen, so replies only notify when you're elsewhere.
+  useFocusEffect(
+    useCallback(() => {
+      setViewingCoach(true);
+      return () => setViewingCoach(false);
+    }, []),
+  );
 
   useEffect(() => {
-    AsyncStorage.setItem(key, JSON.stringify(messages.slice(-60))).catch(() => {});
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
-  }, [messages, key]);
+  }, [messages.length, busy]);
 
-  const messagesRef = useRef<ChatMessage[]>([]);
-  messagesRef.current = messages;
-
-  const send = async (text: string) => {
-    const prompt = text.trim();
-    if (!prompt || busy) return;
-    const history = messagesRef.current; // ref: always the latest list, even from timers
-    setMessages([...history, { role: 'user', content: prompt }]);
+  const send = (text: string) => {
+    if (!text.trim() || busy) return;
     setInput('');
-    setBusy(true);
-    try {
-      // Never leave the composer locked: give up after 60 s with a clear message.
-      const reply = await Promise.race([
-        coachChat(prompt, history),
-        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('Kai took too long to answer. Try again.')), 60_000)),
-      ]);
-      setMessages((m) => [...m, { role: 'assistant', content: reply || '(no reply)' }]);
-    } catch (e: any) {
-      setMessages((m) => [...m, { role: 'assistant', content: `Couldn't answer: ${e?.message ?? e}` }]);
-    } finally {
-      setBusy(false);
-    }
+    sendToKai(text);
   };
 
   useEffect(() => {
     if (!q || sentQ.current === q) return;
     const t = setInterval(() => {
-      if (!loaded.current) return;
+      if (!isCoachLoaded()) return;
       clearInterval(t);
       sentQ.current = q;
       send(String(q));
@@ -96,7 +74,7 @@ export default function Coach() {
   }, [q]);
 
   const clear = async () => {
-    if (await confirmAsync('Clear conversation?', undefined, 'Clear')) setMessages([]);
+    if (await confirmAsync('Clear conversation?', undefined, 'Clear')) clearCoach();
   };
 
   return (
@@ -130,6 +108,12 @@ export default function Coach() {
         {messages.map((m, i) => (
           <ChatBubble key={i} role={m.role} content={m.content} />
         ))}
+        {awaitingRetry(chat) ? (
+          <Row gap={8} style={{ paddingVertical: 8 }}>
+            <Muted style={{ flex: 1 }}>No answer came back (the app was closed while Kai was thinking)</Muted>
+            <Chip label="Ask again" icon="refresh" onPress={() => sendToKai(messages[messages.length - 1].content, { retry: true })} />
+          </Row>
+        ) : null}
         {busy ? (
           <Row gap={8} style={{ paddingVertical: 8 }}>
             <ActivityIndicator color={c.accent} />

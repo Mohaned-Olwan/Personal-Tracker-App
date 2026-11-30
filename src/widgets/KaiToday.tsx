@@ -22,10 +22,10 @@ const KaiToday = (props: KaiTodayProps) => {
   return (
     <Column modifiers={[fillMaxSize(), background('#111214'), cornerRadius(24), paddingAll(14)]}>
       <Row modifiers={[fillMaxWidth()]} horizontalArrangement="spaceBetween">
-        <Text color="#FFD60A" style={{ fontSize: 13, fontWeight: '800' }}>
+        <Text color="#FFD60A" style={{ fontSize: 13, fontWeight: '600' }}>
           Kai · today
         </Text>
-        <Text color="#F5F5F7" style={{ fontSize: 20, fontWeight: '900' }}>
+        <Text color="#F5F5F7" style={{ fontSize: 20, fontWeight: '600' }}>
           {`${props.score}%`}
         </Text>
       </Row>

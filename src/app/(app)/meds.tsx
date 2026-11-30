@@ -110,7 +110,7 @@ export default function Meds() {
                       {m.name}
                       {m.dose ? <Text style={{ color: c.muted, fontWeight: '600' }}> · {m.dose}</Text> : null}
                     </Text>
-                    <Text style={{ color: late ? c.danger : c.muted, fontSize: 12, fontWeight: late ? '700' : '400' }}>
+                    <Text style={{ color: late ? c.danger : c.muted, fontSize: 12, fontWeight: late ? '500' : '400' }}>
                       {fmt12(t)}
                       {tk ? ` · taken ${fmt12(new Date(tk.taken_at).toTimeString().slice(0, 5))}` : late ? ' · overdue' : ''}
                     </Text>

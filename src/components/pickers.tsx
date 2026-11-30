@@ -114,7 +114,7 @@ export function WheelColumn({
                 style={{
                   color: d === 0 ? c.text : c.muted,
                   fontSize: d === 0 ? 20 : 17,
-                  fontWeight: d === 0 ? '800' : '500',
+                  fontWeight: d === 0 ? '600' : '400',
                   opacity: d === 0 ? 1 : d === 1 ? 0.7 : 0.35,
                   fontVariant: ['tabular-nums'],
                 }}
@@ -460,7 +460,7 @@ export function ListPicker({
                     backgroundColor: o === value ? c.accentSoft : pressed ? c.cardAlt : 'transparent',
                   })}
                 >
-                  <Text style={{ color: o === value ? c.accent : c.text, fontWeight: o === value ? '800' : '500' }}>
+                  <Text style={{ color: o === value ? c.accent : c.text, fontWeight: o === value ? '600' : '400' }}>
                     {render ? render(o) : o}
                   </Text>
                 </Pressable>

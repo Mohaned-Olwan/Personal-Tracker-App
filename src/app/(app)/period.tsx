@@ -159,7 +159,7 @@ export default function Period() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ color: txt, fontWeight: isToday || sel ? '800' : '600', fontSize: 14 }}>{i + 1}</Text>
+                  <Text style={{ color: txt, fontWeight: isToday || sel ? '600' : '400', fontSize: 14 }}>{i + 1}</Text>
                   {hasLog ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: k === 'period' ? '#fff' : c.accent }} /> : null}
                 </View>
               </Pressable>

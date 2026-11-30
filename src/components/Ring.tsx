@@ -49,7 +49,7 @@ export function Ring({
         );
       })}
       {label != null ? (
-        <Text style={{ color: c.text, fontWeight: bold ? '800' : '600', fontSize: size * 0.3 }}>{label}</Text>
+        <Text style={{ color: c.text, fontWeight: bold ? '600' : '400', fontSize: size * 0.3 }}>{label}</Text>
       ) : null}
     </View>
   );

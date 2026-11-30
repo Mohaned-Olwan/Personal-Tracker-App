@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
+import { useCoachUnread } from '@/lib/coachStore';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
 import { screenBg, solid, useTheme } from '@/lib/theme';
 
@@ -161,6 +162,7 @@ function SidebarContent({
 }) {
   const c = useTheme();
   const { profile } = useAuth();
+  const kaiUnread = useCoachUnread();
   const sections = visibleNav(profile);
   let idx = 0;
 
@@ -185,7 +187,8 @@ function SidebarContent({
           ]}
         >
           <Ionicons name={(active ? item.icon : `${item.icon}-outline`) as never} size={20} color={active ? c.accent : c.muted} />
-          <Text style={{ color: active ? c.accent : c.text, fontWeight: active ? '800' : '600', fontSize: 15 }}>{item.title}</Text>
+          <Text style={{ color: active ? c.accent : c.text, fontWeight: active ? '600' : '400', fontSize: 15, flex: 1 }}>{item.title}</Text>
+          {item.path === '/coach' && kaiUnread && !active ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.accent }} /> : null}
         </Pressable>
       </Animated.View>
     );

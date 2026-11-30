@@ -143,7 +143,7 @@ export default function Habits() {
             const future = d > t;
             return (
               <Pressable key={d} disabled={future} onPress={() => setDate(d)} style={{ alignItems: 'center', gap: 4, flex: 1, opacity: future ? 0.35 : 1 }}>
-                <Text style={{ color: sel ? c.text : c.muted, fontSize: 12, fontWeight: sel ? '800' : '600' }}>{weekday(d)}</Text>
+                <Text style={{ color: sel ? c.text : c.muted, fontSize: 12, fontWeight: sel ? '600' : '400' }}>{weekday(d)}</Text>
                 <View style={{ borderRadius: 30, padding: 2, borderWidth: sel ? 1.5 : 0, borderColor: c.accent }}>
                   <Ring size={40} progress={dayProgress(d)} label={String(Number(d.slice(8)))} bold={sel} />
                 </View>
