@@ -20,9 +20,13 @@ import {
   Screen,
   Segmented,
 } from '@/components/ui';
+import { toast } from '@/components/motion';
+import { DateField, fmt12, ListPicker, TimeField } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
+import { moduleOn, toggleableModules, type ModuleKey } from '@/lib/nav';
+import { TIMEZONES, tzLabel } from '@/lib/timezones';
 import { ACTIVITY, bmiCategory, calcBmi, calcBmr, calcTdee } from '@/lib/body';
-import { isValidYMD, normalizeTime, prettyDate } from '@/lib/date';
+import { isValidYMD, prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { THEME_ORDER, THEMES, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
 import { GOAL_LABELS, RELIGIONS, type Activity, type Gender, type Profile, type Religion } from '@/lib/types';
@@ -47,7 +51,7 @@ export default function Settings() {
   const save = async (patch: Partial<Profile>, msg = 'Saved') => {
     try {
       await updateProfile(patch);
-      if (msg) notify(msg);
+      toast(msg || 'Saved', { icon: 'checkmark-circle' });
     } catch (e: any) {
       notify('Save failed', e?.message ?? String(e));
     }
@@ -55,8 +59,9 @@ export default function Settings() {
 
   return (
     <Screen>
-      <ThemeSection onPick={(id) => save({ theme: id }, '')} />
-      <TargetsSection p={p} latestWeight={latestWeight} save={save} />
+      <ThemeSection onPick={(id) => save({ theme: id }, `${THEMES[id].name} theme`)} />
+      <TabsSection p={p} save={save} />
+      {moduleOn(p, 'nutrition') ? <TargetsSection p={p} latestWeight={latestWeight} save={save} /> : null}
       <ProfileSection p={p} save={save} />
       <DaySection p={p} save={save} />
       <RemindersSection p={p} save={save} />
@@ -126,7 +131,7 @@ function ThemeSection({ onPick }: { onPick: (id: ThemeId) => void }) {
                 overflow: 'hidden',
               }}
             >
-              <View style={{ backgroundColor: t.bg, padding: 10, gap: 6, height: 74 }}>
+              <View style={{ backgroundColor: t.gradient ? t.gradient[1] : t.bg, padding: 10, gap: 6, height: 74 }}>
                 <View style={{ backgroundColor: t.card, borderRadius: 6, height: 18, borderWidth: 1, borderColor: t.border, justifyContent: 'center', paddingHorizontal: 6 }}>
                   <View style={{ width: '60%', height: 4, borderRadius: 2, backgroundColor: t.text, opacity: 0.7 }} />
                 </View>
@@ -136,7 +141,7 @@ function ThemeSection({ onPick }: { onPick: (id: ThemeId) => void }) {
                   <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.danger }} />
                 </Row>
               </View>
-              <Row style={{ backgroundColor: t.card, paddingHorizontal: 10, paddingVertical: 7, justifyContent: 'space-between' }}>
+              <Row style={{ backgroundColor: t.gradient ? t.gradient[0] : t.card, paddingHorizontal: 10, paddingVertical: 7, justifyContent: 'space-between' }}>
                 <Text style={{ color: t.text, fontWeight: '800', fontSize: 13 }}>{t.name}</Text>
                 {on ? <Ionicons name="checkmark-circle" size={16} color={t.accent} /> : null}
               </Row>
@@ -144,6 +149,43 @@ function ThemeSection({ onPick }: { onPick: (id: ThemeId) => void }) {
           );
         })}
       </Row>
+    </Card>
+  );
+}
+
+/* ---------------- Tabs on/off ---------------- */
+function TabsSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
+  const c = useTheme();
+  const items = toggleableModules(p);
+  const hidden = new Set(p.hidden_tabs ?? []);
+  const flip = (k: ModuleKey, title: string) => {
+    const next = new Set(hidden);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    save({ hidden_tabs: [...next] }, next.has(k) ? `${title} hidden` : `${title} shown`);
+  };
+  return (
+    <Card>
+      <H2>Tabs</H2>
+      <Muted>Switch off anything you don't use. Its tab, home card, insights and notifications all go away. Your data stays.</Muted>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {items.map((i) => {
+          const on = !hidden.has(i.key!);
+          return (
+            <Pressable
+              key={i.key}
+              onPress={() => flip(i.key!, i.title)}
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12,
+                borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? c.accentSoft : c.cardAlt, opacity: on ? 1 : 0.6,
+              }}
+            >
+              <Ionicons name={(on ? i.icon : `${i.icon}-outline`) as never} size={16} color={on ? c.accent : c.muted} />
+              <Text style={{ color: on ? c.text : c.muted, fontWeight: '700', textDecorationLine: on ? 'none' : 'line-through' }}>{i.title}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </Card>
   );
 }
@@ -252,7 +294,7 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
       <H2>Profile</H2>
       <Field label="Name" value={name} onChangeText={setName} />
       <Row gap={10}>
-        <Field containerStyle={{ flex: 1 }} label="Date of birth" value={dob} onChangeText={setDob} placeholder="YYYY-MM-DD" />
+        <DateField label="Date of birth" value={dob || null} onChange={(v) => setDob(v ?? '')} minYear={new Date().getFullYear() - 90} maxYear={new Date().getFullYear() - 10} />
         <Field containerStyle={{ flex: 1 }} label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="decimal-pad" />
       </Row>
       <View style={{ gap: 6 }}>
@@ -277,8 +319,8 @@ function ProfileSection({ p, save }: { p: Profile; save: (patch: Partial<Profile
         variant="secondary"
         onPress={() => {
           if (!name.trim()) return notify('Name is required');
-          if (!isValidYMD(dob)) return notify('Date of birth must be YYYY-MM-DD');
-          save({ name: name.trim(), dob, gender, religion, height_cm: num(height) || p.height_cm, activity_level: activity });
+          if (!isValidYMD(dob)) return notify('Pick your date of birth');
+          save({ name: name.trim(), dob, gender, religion, height_cm: num(height) || p.height_cm, activity_level: activity }, 'Profile saved');
         }}
       />
       <Text style={{ color: c.muted, fontSize: 12 }}>Changing activity or body stats? Re-run the coach so your targets follow.</Text>
@@ -305,32 +347,33 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
         <Text style={{ color: c.text, fontSize: 28, fontWeight: '800', minWidth: 90, textAlign: 'center' }}>{fmt(h)}</Text>
         <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => h < 12 && save({ day_start_hour: h + 1 }, '')} />
       </Row>
-      <Field label="Timezone" value={tz} onChangeText={setTz} autoCapitalize="none" autoCorrect={false} />
-      <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        {[device, 'Africa/Cairo', 'Asia/Riyadh', 'Asia/Dubai', 'Europe/London'].filter((v, i, a) => a.indexOf(v) === i).map((z) => (
-          <Chip key={z} label={z} active={tz === z} onPress={() => setTz(z)} />
-        ))}
-      </Row>
-      <Btn title="Save timezone" variant="secondary" disabled={tz === p.timezone} onPress={() => save({ timezone: tz.trim() })} />
+      <ListPicker
+        label="Time zone"
+        value={tz}
+        options={TIMEZONES.includes(device) ? TIMEZONES : [device, ...TIMEZONES]}
+        render={tzLabel}
+        onChange={(z) => {
+          setTz(z);
+          save({ timezone: z }, 'Time zone saved');
+        }}
+      />
+      {tz !== device ? <Btn small title={`Use this device's zone (${device})`} variant="ghost" onPress={() => { setTz(device); save({ timezone: device }, 'Time zone saved'); }} /> : null}
     </Card>
   );
 }
 
-/* ---------------- Reminders ---------------- */
+/* ---------------- Notifications ---------------- */
 function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
   const c = useTheme();
-  const [newTime, setNewTime] = useState('');
-  const [wake, setWake] = useState(p.wake_time ?? '08:00');
   const [locBusy, setLocBusy] = useState(false);
   const times = [...(p.food_reminder_times ?? [])].sort();
+  const on = (k: ModuleKey) => moduleOn(p, k);
 
-  const addTime = () => {
-    const t = normalizeTime(newTime)?.slice(0, 5);
-    if (!t) return notify('Use HH:MM (24h), e.g. 14:30');
-    if (times.includes(t)) return setNewTime('');
+  const addTime = (t: string | null) => {
+    if (!t) return;
+    if (times.includes(t)) return;
     if (times.length >= 6) return notify('Up to 6 food reminders');
-    save({ food_reminder_times: [...times, t].sort() }, '');
-    setNewTime('');
+    save({ food_reminder_times: [...times, t].sort() }, `Check-in at ${fmt12(t)}`);
   };
 
   const useMyLocation = async () => {
@@ -340,7 +383,7 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
       const perm = await L.requestForegroundPermissionsAsync();
       if (!perm.granted) return notify('Location blocked', 'Allow location for Kai, or keep Cairo as default.');
       const pos = await L.getCurrentPositionAsync({ accuracy: L.Accuracy.Balanced });
-      await save({ latitude: Math.round(pos.coords.latitude * 1000) / 1000, longitude: Math.round(pos.coords.longitude * 1000) / 1000 }, 'Location saved for prayer times');
+      await save({ latitude: Math.round(pos.coords.latitude * 1000) / 1000, longitude: Math.round(pos.coords.longitude * 1000) / 1000 }, 'Location saved');
     } catch (e: any) {
       notify('Could not get location', e?.message ?? String(e));
     } finally {
@@ -351,62 +394,74 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
   return (
     <Card>
       <Row style={{ justifyContent: 'space-between' }}>
-        <H2>Reminders</H2>
-        <Btn small title="Open" variant="ghost" icon="notifications-outline" onPress={() => router.push('/reminders' as never)} />
+        <H2>Notifications</H2>
+        <Btn small title="Open" variant="ghost" icon="notifications-outline" onPress={() => router.push('/notifications' as never)} />
       </Row>
-      {p.religion === 'muslim' ? (
+      <TimeField label="I usually wake up at" value={p.wake_time ?? '08:00'} onChange={(v) => v && save({ wake_time: v }, `Wake time ${fmt12(v)}`)} />
+      <Muted>Used for the weigh-in, water breaks and your daily task summary. Night shift? Put your real wake-up time.</Muted>
+
+      {on('meds') ? <ToggleRow label="Medicine alarms" sub="Rings at each dose and nudges every 10 min until you tick it" value={p.notif_meds} onChange={(v) => save({ notif_meds: v }, '')} /> : null}
+      {on('habits') ? <ToggleRow label="Habit alarms" sub="For habits you gave a daily time" value={p.notif_habits} onChange={(v) => save({ notif_habits: v }, '')} /> : null}
+      {on('tasks') ? <ToggleRow label="Task deadlines" sub="30 min before + at the deadline, and a morning summary" value={p.notif_tasks} onChange={(v) => save({ notif_tasks: v }, '')} /> : null}
+
+      {on('water') ? (
         <>
-          <ToggleRow label="Prayer times" sub="A reminder at each of the 5 prayers" value={p.notif_prayers} onChange={(v) => save({ notif_prayers: v }, '')} />
+          <ToggleRow label="Water breaks" sub="Every few hours while you're awake" value={p.notif_water} onChange={(v) => save({ notif_water: v }, '')} />
+          <Label>Daily water goal</Label>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {[2000, 2500, 3000, 3500, 4000].map((ml) => (
+              <Chip key={ml} label={`${ml / 1000} L`} active={p.water_goal_ml === ml} onPress={() => save({ water_goal_ml: ml }, `Water goal ${ml / 1000} L`)} />
+            ))}
+          </Row>
+          {p.notif_water ? (
+            <>
+              <Label>Remind me every</Label>
+              <Row gap={6} style={{ flexWrap: 'wrap' }}>
+                {[60, 90, 120, 180].map((m) => (
+                  <Chip key={m} label={m < 120 ? `${m} min` : `${m / 60} h`} active={p.water_interval_min === m} onPress={() => save({ water_interval_min: m }, '')} />
+                ))}
+              </Row>
+            </>
+          ) : null}
+        </>
+      ) : null}
+
+      {on('prayers') ? (
+        <>
+          <ToggleRow label="Prayer times" sub={p.gender === 'female' ? 'Paused automatically on period days' : 'A reminder at each of the 5 prayers'} value={p.notif_prayers} onChange={(v) => save({ notif_prayers: v }, '')} />
           {p.notif_prayers ? (
             <Row gap={8} style={{ flexWrap: 'wrap' }}>
-              <Muted style={{ flex: 1 }}>
-                Location: {p.latitude != null ? `${p.latitude}, ${p.longitude}` : 'Cairo (default)'}
-              </Muted>
+              <Muted style={{ flex: 1 }}>Location: {p.latitude != null ? `${p.latitude}, ${p.longitude}` : 'Cairo (default)'}</Muted>
               <Btn small title="Use my location" variant="secondary" icon="locate-outline" loading={locBusy} onPress={useMyLocation} />
               {p.latitude != null ? <Btn small title="Cairo" variant="ghost" onPress={() => save({ latitude: null, longitude: null }, '')} /> : null}
             </Row>
           ) : null}
         </>
       ) : null}
-      <ToggleRow label="Food check-ins" sub="Skipped if you logged a meal in the last 3 hours" value={p.notif_food} onChange={(v) => save({ notif_food: v }, '')} />
-      {p.notif_food ? (
+
+      {on('nutrition') ? (
         <>
-          <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            {times.map((t) => (
-              <Pressable
-                key={t}
-                onPress={() => save({ food_reminder_times: times.filter((x) => x !== t) }, '')}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent }}
-              >
-                <Text style={{ color: c.accent, fontWeight: '800' }}>{t}</Text>
-                <Ionicons name="close" size={14} color={c.accent} />
-              </Pressable>
-            ))}
-          </Row>
-          <Row>
-            <Field containerStyle={{ flex: 1 }} value={newTime} onChangeText={setNewTime} placeholder="Add time, e.g. 01:30" autoCorrect={false} onSubmitEditing={addTime} />
-            <Btn title="Add" variant="secondary" onPress={addTime} />
-          </Row>
+          <ToggleRow label="Food check-ins" sub="Skipped if you logged a meal in the last 3 hours" value={p.notif_food} onChange={(v) => save({ notif_food: v }, '')} />
+          {p.notif_food ? (
+            <>
+              <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                {times.map((t) => (
+                  <Pressable
+                    key={t}
+                    onPress={() => save({ food_reminder_times: times.filter((x) => x !== t) }, 'Removed')}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 99, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accent }}
+                  >
+                    <Text style={{ color: c.accent, fontWeight: '800' }}>{fmt12(t)}</Text>
+                    <Ionicons name="close" size={14} color={c.accent} />
+                  </Pressable>
+                ))}
+              </Row>
+              <TimeField value={null} onChange={addTime} placeholder="Add a check-in time" defaultValue="13:00" />
+            </>
+          ) : null}
         </>
       ) : null}
-      <ToggleRow label="Morning weigh-in" sub="At your wake-up time; skipped if you already weighed in" value={p.notif_weight} onChange={(v) => save({ notif_weight: v }, '')} />
-      {p.notif_weight ? (
-        <Row>
-          <Field containerStyle={{ flex: 1 }} label="I usually wake up at" value={wake} onChangeText={setWake} placeholder="HH:MM" autoCorrect={false} />
-          <Btn
-            title="Save"
-            variant="secondary"
-            disabled={wake === p.wake_time}
-            onPress={() => {
-              const t = normalizeTime(wake)?.slice(0, 5);
-              if (!t) return notify('Use HH:MM (24h), e.g. 14:00');
-              setWake(t);
-              save({ wake_time: t });
-            }}
-            style={{ alignSelf: 'flex-end' }}
-          />
-        </Row>
-      ) : null}
+      {on('body') ? <ToggleRow label="Morning weigh-in" sub="At your wake-up time; skipped if you already weighed in" value={p.notif_weight} onChange={(v) => save({ notif_weight: v }, '')} /> : null}
     </Card>
   );
 }

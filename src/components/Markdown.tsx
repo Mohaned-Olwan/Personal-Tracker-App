@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Text, View, type TextStyle } from 'react-native';
+import { Text, View, type TextStyle } from 'react-native';
 import { useTheme } from '@/lib/theme';
 
 /**
@@ -20,7 +20,7 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
     const line = lines[i];
     const t = line.trim();
 
-    if (!t) {
+    if (!t || /^(-{3,}|\*{3,}|_{3,})$/.test(t)) {
       i++;
       continue;
     }
@@ -33,20 +33,27 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
         if (!cells.every((x) => /^:?-{2,}:?$/.test(x))) rows.push(cells);
         i++;
       }
+      // Phone screens are too narrow for real tables, so each row becomes a small card:
+      // first column = title, the rest = "Header: value" lines.
+      const [head, ...body] = rows;
+      const dataRows = body.length ? body : [head];
+      const headers = body.length ? head : [];
       blocks.push(
-        <ScrollView key={key++} horizontal showsHorizontalScrollIndicator={false}>
-          <View style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, overflow: 'hidden' }}>
-            {rows.map((r, ri) => (
-              <View key={ri} style={{ flexDirection: 'row', backgroundColor: ri === 0 ? c.cardAlt : 'transparent', borderTopWidth: ri ? 1 : 0, borderColor: c.border }}>
-                {r.map((cell, ci) => (
-                  <View key={ci} style={{ minWidth: 90, maxWidth: 220, paddingHorizontal: 10, paddingVertical: 7 }}>
-                    <Text style={[base, { fontSize: size - 1, fontWeight: ri === 0 ? '800' : '400' }]}>{inline(cell, fg, c.cardAlt)}</Text>
-                  </View>
-                ))}
-              </View>
-            ))}
-          </View>
-        </ScrollView>,
+        <View key={key++} style={{ gap: 6 }}>
+          {dataRows.map((r, ri) => (
+            <View key={ri} style={{ backgroundColor: c.cardAlt, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, gap: 3 }}>
+              <Text style={[base, { fontWeight: '800' }]}>{inline(r[0] ?? '', fg, c.card)}</Text>
+              {r.slice(1).map((cell, ci) =>
+                cell && cell !== '-' && cell !== '—' ? (
+                  <Text key={ci} style={[base, { fontSize: size - 1 }]}>
+                    {headers[ci + 1] ? <Text style={{ color: c.muted, fontWeight: '700' }}>{stripMd(headers[ci + 1])}: </Text> : null}
+                    {inline(cell, fg, c.card)}
+                  </Text>
+                ) : null,
+              )}
+            </View>
+          ))}
+        </View>,
       );
       continue;
     }
@@ -90,6 +97,8 @@ export function Markdown({ text, color, size = 15 }: { text: string; color?: str
 
   return <View style={{ gap: 6 }}>{blocks}</View>;
 }
+
+const stripMd = (x: string) => x.replace(/[*_`]/g, '');
 
 /** **bold**, *italic* / _italic_, `code` */
 function inline(s: string, color: string, codeBg: string): React.ReactNode[] {

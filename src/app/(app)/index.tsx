@@ -1,312 +1,449 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Bars, Card, H1, H2, Muted, Progress, Row, Screen, Stat } from '@/components/ui';
+import React, { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ProgressRing } from '@/components/charts';
+import { IntroSlides } from '@/components/IntroSlides';
+import { CountUp, FadeIn, tap, toast } from '@/components/motion';
+import { fmt12 } from '@/components/pickers';
+import { Card, H2, Muted, notify, Progress, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { lastNDays, prettyDate, today, weekday } from '@/lib/date';
-import { cleanStreak, fmtCompact, fmtMoney, prayersDone, prayerStreak, sum } from '@/lib/stats';
+import { analyze, cycleHeadline } from '@/lib/cycle';
+import { lastNDays, prettyDate, today } from '@/lib/date';
+import { moduleOn, type ModuleKey } from '@/lib/nav';
+import { calendarToday, daySchedule, hhmm, loadScheduleCtx, periodDaySet, type Reminder } from '@/lib/reminders';
+import { cleanStreak, fmtMoney, prayersDone, prayerStreak, sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
-import { analyze } from '@/lib/cycle';
-import { LineChart } from '@/components/LineChart';
 import { tint, useTheme } from '@/lib/theme';
 import {
+  hasGoals,
   PRAYERS,
-  type FinanceRow,
-  type Habit,
-  type HabitLog,
+  type Debt,
   type HabitStopLog,
   type HabitToStop,
-  type Meal,
+  type Medication,
   type PeriodCycle,
   type PrayerRow,
-  type SleepRow,
-  type TrainingSet,
+  type Task,
 } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
+import { syncWidget } from '@/widgets/sync';
 
 type Data = {
-  meals: Meal[];
-  sleep: SleepRow[];
-  training: TrainingSet[];
-  finance: FinanceRow[];
+  kcal: number;
+  protein: number;
+  mealsToday: number;
+  water: number;
+  habitsTotal: number;
+  habitsDone: number;
+  meds: Medication[];
+  medTaken: Set<string>;
+  tasks: Task[];
   prayers: PrayerRow[];
-  habits: Habit[];
-  habitLogs: HabitLog[];
+  sleepLast: { hours: number; date: string } | null;
+  weights: { log_date: string; weight_kg: number }[];
+  monthNet: number;
+  debts: Debt[];
+  cycles: PeriodCycle[];
   stops: HabitToStop[];
   stopLogs: HabitStopLog[];
-  openTasks: number;
-  highTasks: number;
-  weights: { log_date: string; weight_kg: number }[];
-  cycles: PeriodCycle[];
+  upNext: Reminder[];
 };
-
 const EMPTY: Data = {
-  meals: [],
-  sleep: [],
-  training: [],
-  finance: [],
-  prayers: [],
-  habits: [],
-  habitLogs: [],
-  stops: [],
-  stopLogs: [],
-  openTasks: 0,
-  highTasks: 0,
-  weights: [],
-  cycles: [],
+  kcal: 0, protein: 0, mealsToday: 0, water: 0, habitsTotal: 0, habitsDone: 0, meds: [], medTaken: new Set(), tasks: [],
+  prayers: [], sleepLast: null, weights: [], monthNet: 0, debts: [], cycles: [], stops: [], stopLogs: [], upNext: [],
 };
 
 function greeting() {
   const h = new Date().getHours();
-  if (h < 5) return 'Late shift';
-  if (h < 12) return 'Morning';
-  if (h < 18) return 'Afternoon';
-  return 'Evening';
+  if (h < 5) return 'Up late';
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
-export default function Dashboard() {
+export default function Home() {
   const c = useTheme();
   const { profile, session } = useAuth();
+  const p = profile!;
   const uid = session!.user.id;
-  const isMuslim = profile?.religion === 'muslim';
-  const isFemale = profile?.gender === 'female';
-  const [d, setD] = useState<Data>(EMPTY);
-  const days = lastNDays(7);
-  const start = days[0];
   const t = today();
+  const cal = calendarToday();
+  const [d, setD] = useState<Data>(EMPTY);
+  const on = (k: ModuleKey) => moduleOn(p, k);
 
   const { refreshing, reload } = useLoader(async () => {
-    const prayerStart = lastNDays(90)[0];
-    const [meals, sleep, training, finance, prayers, habits, habitLogs, stops, stopLogs, tasks, weights, cycles] = await Promise.all([
-      supabase.from('calories').select('*').gte('log_date', start).lte('log_date', t),
-      supabase.from('sleep').select('*').gte('log_date', start).lte('log_date', t),
-      supabase.from('training').select('*').gte('log_date', start).lte('log_date', t),
-      supabase.from('finance').select('*').gte('log_date', start).lte('log_date', t),
-      supabase.from('prayers').select('*').gte('log_date', prayerStart).lte('log_date', t),
-      supabase.from('habits').select('*').eq('is_active', true),
-      supabase.from('habit_logs').select('*').gte('log_date', start).lte('log_date', t),
-      supabase.from('habits_to_stop').select('*').eq('is_active', true),
-      supabase.from('habit_stop_logs').select('*'),
-      supabase.from('tasks').select('id,priority,due_date').eq('is_completed', false),
-      supabase.from('body_logs').select('log_date,weight_kg').not('weight_kg', 'is', null).gte('log_date', lastNDays(60)[0]).order('log_date'),
-      isFemale
-        ? supabase.from('period_cycles').select('id,start_date,end_date').order('start_date')
-        : Promise.resolve({ data: [] as PeriodCycle[], error: null }),
-    ]);
-    const openT = must(tasks) as { priority: string; due_date: string | null }[];
+    const month = t.slice(0, 7) + '-01';
+    const [meals, water, habits, hlogs, meds, mlogs, tasks, prayers, sleep, weights, fin, debts, cycles, stops, stopLogs, ctx] =
+      await Promise.all([
+        supabase.from('calories').select('calories,protein').eq('log_date', t),
+        supabase.from('water_logs').select('amount_ml').eq('log_date', t),
+        supabase.from('habits').select('id').eq('is_active', true),
+        supabase.from('habit_logs').select('habit_id').eq('log_date', t).eq('completed', true),
+        supabase.from('medications').select('*').eq('is_active', true),
+        supabase.from('med_logs').select('med_id,slot_time').eq('log_date', cal),
+        supabase.from('tasks').select('*').eq('is_completed', false),
+        supabase.from('prayers').select('*').gte('log_date', lastNDays(90)[0]),
+        supabase.from('sleep').select('log_date,sleep_hours').order('log_date', { ascending: false }).limit(1),
+        supabase.from('body_logs').select('log_date,weight_kg').not('weight_kg', 'is', null).gte('log_date', lastNDays(60)[0]).order('log_date'),
+        supabase.from('finance').select('income,expenses').gte('log_date', month),
+        supabase.from('debts').select('*').eq('is_settled', false),
+        p.gender === 'female' ? supabase.from('period_cycles').select('id,start_date,end_date').order('start_date') : Promise.resolve({ data: [], error: null }),
+        supabase.from('habits_to_stop').select('*').eq('is_active', true),
+        supabase.from('habit_stop_logs').select('*'),
+        loadScheduleCtx(p).catch(() => null),
+      ]);
+    const now = Date.now();
+    const sched = ctx ? daySchedule(p, cal, ctx).filter((r) => !r.followUp && r.at.getTime() > now - 10 * 60_000) : [];
+    const sl = (sleep.data as { log_date: string; sleep_hours: number }[] | null)?.[0];
     setD({
-      meals: must(meals),
-      sleep: must(sleep),
-      training: must(training),
-      finance: must(finance),
-      prayers: must(prayers),
-      habits: must(habits),
-      habitLogs: must(habitLogs),
-      stops: must(stops),
-      stopLogs: must(stopLogs),
-      openTasks: openT.filter((x) => !x.due_date || x.due_date <= t).length,
-      highTasks: openT.filter((x) => x.priority === 'high').length,
-      weights: (must(weights) as { log_date: string; weight_kg: number }[]).map((w) => ({ ...w, weight_kg: Number(w.weight_kg) })),
-      cycles: must(cycles) as PeriodCycle[],
+      kcal: sum(must(meals) as { calories: number }[], (m) => m.calories),
+      protein: sum(must(meals) as { protein: number }[], (m) => m.protein),
+      mealsToday: (meals.data ?? []).length,
+      water: sum((water.data ?? []) as { amount_ml: number }[], (w) => w.amount_ml),
+      habitsTotal: (habits.data ?? []).length,
+      habitsDone: new Set((hlogs.data ?? []).map((l: { habit_id: string }) => l.habit_id)).size,
+      meds: (meds.data as Medication[]) ?? [],
+      medTaken: new Set(((mlogs.data ?? []) as { med_id: string; slot_time: string }[]).map((l) => `${l.med_id}|${l.slot_time}`)),
+      tasks: (tasks.data as Task[]) ?? [],
+      prayers: (prayers.data as PrayerRow[]) ?? [],
+      sleepLast: sl ? { hours: Number(sl.sleep_hours), date: sl.log_date } : null,
+      weights: ((weights.data ?? []) as { log_date: string; weight_kg: number }[]).map((w) => ({ ...w, weight_kg: Number(w.weight_kg) })),
+      monthNet: sum((fin.data ?? []) as { income: number; expenses: number }[], (f) => Number(f.income) - Number(f.expenses)),
+      debts: (debts.data as Debt[]) ?? [],
+      cycles: (cycles.data as PeriodCycle[]) ?? [],
+      stops: (stops.data as HabitToStop[]) ?? [],
+      stopLogs: (stopLogs.data as HabitStopLog[]) ?? [],
+      upNext: sched.slice(0, 4),
     });
   }, []);
 
-  const todayMeals = d.meals.filter((m) => m.log_date === t);
-  const cal = sum(todayMeals, (m) => m.calories);
-  const pro = sum(todayMeals, (m) => m.protein);
-  const calT = profile?.calories_target ?? 2000;
-  const proT = profile?.protein_target ?? 150;
+  /* ---------- derived ---------- */
+  const goalsSet = hasGoals(p);
+  const calT = p.calories_target ?? 2000;
+  const proT = p.protein_target ?? 150;
+  const waterGoal = p.water_goal_ml ?? 2500;
+  const isMuslim = on('prayers');
+  const isFemale = on('period');
+  const ci = isFemale ? analyze(d.cycles, p.cycle_length_days ?? 28, p.period_length_days ?? 5, t) : null;
+  const excused = periodDaySet(d.cycles, p.period_length_days ?? 5);
+  const prayerExcused = isFemale && excused.has(t);
+  const todayPrayer = d.prayers.find((r) => r.log_date === t);
+  const pStreak = prayerStreak(d.prayers, excused);
 
-  const byDay = <T extends { log_date: string }>(rows: T[], f: (r: T) => number) =>
-    days.map((day) => ({ label: weekday(day).slice(0, 2), value: sum(rows.filter((r) => r.log_date === day), f) }));
+  const medsToday = d.meds.filter((m) => m.start_date <= cal && (!m.end_date || m.end_date >= cal));
+  const dosesDue = medsToday.flatMap((m) => m.times.map((tm) => ({ m, tm })));
+  const dosesTaken = dosesDue.filter((x) => d.medTaken.has(`${x.m.id}|${x.tm}`)).length;
+  const doNow = d.tasks.filter((x) => x.important && x.urgent).length;
+  const dueToday = d.tasks.filter((x) => x.due_date && x.due_date <= t).length;
 
-  const calSeries = byDay(d.meals, (m) => m.calories);
-  const sleepSeries = byDay(d.sleep, (s) => Number(s.sleep_hours ?? 0));
-  const volSeries = byDay(d.training, (s) => s.weight * s.reps);
-  const finSeries = byDay(d.finance, (f) => f.income - f.expenses);
+  // Day score: share of today's trackable things that are done.
+  const parts: [number, number][] = [];
+  if (on('nutrition') && goalsSet) parts.push([Math.min(1, d.kcal / calT) >= 0.6 ? 1 : d.mealsToday ? 0.5 : 0, 1]);
+  if (on('water')) parts.push([Math.min(1, d.water / waterGoal), 1]);
+  if (on('habits') && d.habitsTotal) parts.push([d.habitsDone / d.habitsTotal, 1]);
+  if (on('meds') && dosesDue.length) parts.push([dosesTaken / dosesDue.length, 1]);
+  if (isMuslim && !prayerExcused) parts.push([prayersDone(todayPrayer) / 5, 1]);
+  if (on('body')) parts.push([d.weights[d.weights.length - 1]?.log_date === t ? 1 : 0, 1]);
+  const score = parts.length ? sum(parts, (x) => x[0]) / parts.length : 0;
 
-  const loggedCalDays = calSeries.filter((x) => x.value > 0);
-  const avgCal = loggedCalDays.length ? sum(loggedCalDays, (x) => x.value) / loggedCalDays.length : 0;
-  const sleptDays = sleepSeries.filter((x) => x.value > 0);
-  const avgSleep = sleptDays.length ? sum(sleptDays, (x) => x.value) / sleptDays.length : 0;
+  const coachLine = (() => {
+    if (on('meds') && dosesDue.length - dosesTaken > 0) return `${dosesDue.length - dosesTaken} medicine dose${dosesDue.length - dosesTaken > 1 ? 's' : ''} left today. Don't skip those.`;
+    if (on('tasks') && doNow) return `${doNow} task${doNow > 1 ? 's are' : ' is'} important and urgent. Start there.`;
+    if (on('nutrition') && !goalsSet) return 'Set your goals so I can unlock Food tracking for you.';
+    if (on('water') && d.water < waterGoal * 0.4 && new Date().getHours() >= 13) return "You're behind on water. Have a glass now.";
+    if (on('habits') && d.habitsTotal && d.habitsDone < d.habitsTotal) return `${d.habitsTotal - d.habitsDone} habit${d.habitsTotal - d.habitsDone > 1 ? 's' : ''} still open. Small wins compound.`;
+    if (score >= 0.99) return 'Everything done. Rest well, you earned it.';
+    return "One thing at a time. What's the most important move right now?";
+  })();
 
-  const pStreak = prayerStreak(d.prayers);
-  const todayPrayer = d.prayers.find((p) => p.log_date === t);
+  // keep the Android home-screen widget in step with what Today shows
+  useEffect(() => {
+    if (refreshing) return;
+    syncWidget({
+      name: p.name?.split(' ')[0] ?? '',
+      score: Math.round(score * 100),
+      water: on('water') ? `${(d.water / 1000).toFixed(1)} / ${(waterGoal / 1000).toFixed(1)} L` : 'off',
+      tasks: on('tasks') ? `${doNow} do-now · ${d.tasks.length} open` : 'off',
+      meds: on('meds') ? (dosesDue.length ? `${dosesTaken}/${dosesDue.length} doses` : 'none today') : 'off',
+      next: d.upNext[0] ? `${fmt12(hhmm(d.upNext[0].at))} · ${d.upNext[0].label}` : 'All clear',
+      updated: fmt12(new Date().toTimeString().slice(0, 5)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, score]);
 
-  const possible = d.habits.length * 7;
-  const done = d.habitLogs.filter((l) => l.completed && days.includes(l.log_date) && d.habits.some((h) => h.id === l.habit_id)).length;
-  const habitPct = possible ? Math.min(100, Math.round((done / possible) * 100)) : 0;
-
+  /* ---------- actions ---------- */
+  const addWater = async (ml: number) => {
+    setD((x) => ({ ...x, water: x.water + ml }));
+    const { error } = await supabase.from('water_logs').insert({ user_id: uid, log_date: t, amount_ml: ml });
+    if (error) {
+      setD((x) => ({ ...x, water: x.water - ml }));
+      return notify('Could not log water', error.message);
+    }
+    toast(`+${ml} ml water`, { icon: 'water' });
+  };
   const togglePrayer = async (key: (typeof PRAYERS)[number]['key']) => {
     const base: PrayerRow = todayPrayer ?? { log_date: t, fajr: false, duhr: false, asr: false, maghreb: false, ishaa: false };
     const next = { ...base, [key]: !base[key] };
-    setD((prev) => ({ ...prev, prayers: [...prev.prayers.filter((p) => p.log_date !== t), next] }));
+    setD((prev) => ({ ...prev, prayers: [...prev.prayers.filter((r) => r.log_date !== t), next] }));
     const { id: _id, ...row } = next;
-    await supabase.from('prayers').upsert({ ...row, user_id: uid }, { onConflict: 'user_id,log_date' });
+    const { error } = await supabase.from('prayers').upsert({ ...row, user_id: uid }, { onConflict: 'user_id,log_date' });
+    if (error) notify('Save failed', error.message);
+    else if (!base[key]) toast(`${PRAYERS.find((x) => x.key === key)?.label} logged`, { icon: 'moon' });
   };
+  const go = (path: string) => router.navigate(path as never);
 
-  // ---- weight card ----
   const lastW = d.weights[d.weights.length - 1];
-  const goalW = profile?.target_weight_kg != null ? Number(profile.target_weight_kg) : null;
-  const weightCard = (
-    <Card onPress={() => router.push('/body')}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <H2>Weight</H2>
-        <Text style={{ color: c.accent, fontWeight: '700' }}>{lastW?.log_date === t ? 'Logged today' : 'Weigh in'}</Text>
-      </Row>
-      <Row style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Text style={{ color: c.text, fontSize: 30, fontWeight: '800' }}>
-          {lastW ? lastW.weight_kg.toFixed(1) : '—'}
-          <Text style={{ color: c.muted, fontSize: 15 }}> kg</Text>
-        </Text>
-        {goalW != null && lastW ? (
-          <Muted>
-            {Math.abs(lastW.weight_kg - goalW).toFixed(1)} kg to goal ({goalW})
-          </Muted>
-        ) : null}
-      </Row>
-      {d.weights.length >= 2 ? (
-        <LineChart height={70} points={d.weights.map((w) => ({ label: prettyDate(w.log_date), value: w.weight_kg }))} format={(v) => v.toFixed(1)} />
-      ) : null}
-    </Card>
-  );
+  const goalW = p.target_weight_kg != null ? Number(p.target_weight_kg) : null;
+  const owedToMe = sum(d.debts.filter((x) => x.direction === 'owed_to_me'), (x) => x.amount);
+  const iOwe = sum(d.debts.filter((x) => x.direction === 'i_owe'), (x) => x.amount);
 
-  // ---- cycle card ----
-  const ci = isFemale ? analyze(d.cycles, profile?.cycle_length_days ?? 28, profile?.period_length_days ?? 5, t) : null;
-  const cycleCard = ci ? (
-    <Card onPress={() => router.push('/period')} style={{ backgroundColor: tint('#F43F5E', c.dark ? 0.12 : 0.07), borderColor: tint('#F43F5E', 0.3) }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <H2>Cycle</H2>
-        {ci.phase ? <Text style={{ color: '#F43F5E', fontWeight: '800' }}>{ci.phase} · day {ci.cycleDay}</Text> : null}
-      </Row>
-      <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>
-        {!ci.lastStart
-          ? 'Log your last period to start predictions'
-          : ci.ongoing
-            ? `Period day ${ci.cycleDay}`
-            : ci.lateBy
-              ? `${ci.lateBy} day${ci.lateBy === 1 ? '' : 's'} late`
-              : `Next period in ${ci.daysUntilNext} day${ci.daysUntilNext === 1 ? '' : 's'}`}
-      </Text>
-    </Card>
-  ) : null;
+  /* ---------- tiles ---------- */
+  const tiles: React.ReactNode[] = [];
+  if (on('nutrition'))
+    tiles.push(
+      <Tile key="food" icon="restaurant" color={c.accent} title="Food" onPress={() => go('/nutrition')}
+        value={goalsSet ? `${Math.round(d.kcal)}` : 'Locked'} sub={goalsSet ? `of ${calT} kcal · ${Math.round(d.protein)}/${proT} g protein` : 'Set your goals to unlock'}
+        progress={goalsSet ? d.kcal / calT : undefined} locked={!goalsSet} />,
+    );
+  if (on('water'))
+    tiles.push(
+      <Tile key="water" icon="water" color="#38BDF8" title="Water" onPress={() => go('/water')}
+        value={`${(d.water / 1000).toFixed(1)} L`} sub={`of ${(waterGoal / 1000).toFixed(1)} L`} progress={d.water / waterGoal} />,
+    );
+  if (on('habits'))
+    tiles.push(
+      <Tile key="habits" icon="flame" color="#FF9F0A" title="Habits" onPress={() => go('/habits')}
+        value={d.habitsTotal ? `${d.habitsDone}/${d.habitsTotal}` : '—'} sub={d.habitsTotal ? 'done today' : 'add your first habit'}
+        progress={d.habitsTotal ? d.habitsDone / d.habitsTotal : undefined} />,
+    );
+  if (on('meds'))
+    tiles.push(
+      <Tile key="meds" icon="medkit" color="#F472B6" title="Medicines" onPress={() => go('/meds')}
+        value={dosesDue.length ? `${dosesTaken}/${dosesDue.length}` : '—'} sub={dosesDue.length ? 'doses taken' : 'nothing scheduled'}
+        progress={dosesDue.length ? dosesTaken / dosesDue.length : undefined} />,
+    );
+  if (on('tasks'))
+    tiles.push(
+      <Tile key="tasks" icon="checkbox" color="#A78BFA" title="Tasks" onPress={() => go('/tasks')}
+        value={`${d.tasks.length}`} sub={doNow ? `${doNow} do-now · ${dueToday} due` : `${dueToday} due today`} />,
+    );
+  if (on('training'))
+    tiles.push(
+      <Tile key="sleep" icon="bed" color="#818CF8" title="Sleep" onPress={() => go('/training')}
+        value={d.sleepLast ? `${d.sleepLast.hours.toFixed(1)} h` : '—'} sub={d.sleepLast ? `last logged ${prettyDate(d.sleepLast.date)}` : 'log last night'} />,
+    );
+  if (on('body'))
+    tiles.push(
+      <Tile key="weight" icon="scale" color="#2DD4A3" title="Weight" onPress={() => go('/body')}
+        value={lastW ? `${lastW.weight_kg.toFixed(1)}` : '—'} sub={lastW && goalW != null ? `${Math.abs(lastW.weight_kg - goalW).toFixed(1)} kg to ${goalW}` : lastW?.log_date === t ? 'logged today' : 'weigh in'} />,
+    );
+  if (on('finance'))
+    tiles.push(
+      <Tile key="money" icon="wallet" color="#FACC15" title="Money" onPress={() => go('/finance')}
+        value={fmtMoney(d.monthNet)} sub={owedToMe || iOwe ? `owed to you ${fmtMoney(owedToMe)} · you owe ${fmtMoney(iOwe)}` : 'net this month'} />,
+    );
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <View>
-        <Muted>{prettyDate(t)} · {t}</Muted>
-        <H1>
-          {greeting()}, {profile?.name?.split(' ')[0] ?? 'there'}
-        </H1>
-      </View>
+      {!p.intro_seen ? <IntroSlides /> : null}
 
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <H2>Today's fuel</H2>
-          <Pressable onPress={() => router.push('/nutrition')}>
-            <Text style={{ color: c.accent, fontWeight: '700' }}>Log meal</Text>
-          </Pressable>
-        </Row>
-        <Progress label="Calories" value={cal} max={calT} unit="" />
-        <Progress label="Protein" value={pro} max={proT} unit="g" color={c.info} />
-      </Card>
+      {/* Hero */}
+      <FadeIn>
+        <View style={{ borderRadius: 26, padding: 20, gap: 14, backgroundColor: c.card, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', right: -60, top: -60, width: 200, height: 200, borderRadius: 100, backgroundColor: tint(c.accent, 0.08) }} />
+          <Row gap={16} style={{ alignItems: 'center' }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Muted>{prettyDate(t)}</Muted>
+              <Text style={{ color: c.text, fontSize: 26, fontWeight: '800', letterSpacing: -0.5 }}>
+                {greeting()}, {p.name?.split(' ')[0] ?? 'there'}
+              </Text>
+            </View>
+            <ProgressRing size={86} stroke={9} progress={score}>
+              <CountUp value={Math.round(score * 100)} suffix="%" style={{ color: c.text, fontSize: 20, fontWeight: '900' }} />
+              <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>TODAY</Text>
+            </ProgressRing>
+          </Row>
+          {on('coach') ? (
+            <Pressable onPress={() => go('/coach')} style={({ pressed }) => ({ flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12, borderRadius: 16, backgroundColor: c.accentSoft, opacity: pressed ? 0.8 : 1 })}>
+              <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: c.accentText, fontWeight: '900' }}>K</Text>
+              </View>
+              <Text style={{ color: c.text, flex: 1, fontWeight: '600', lineHeight: 19 }}>{coachLine}</Text>
+              <Ionicons name="chevron-forward" size={18} color={c.accent} />
+            </Pressable>
+          ) : null}
+        </View>
+      </FadeIn>
 
-      {weightCard}
-      {cycleCard}
+      {/* Quick actions */}
+      <FadeIn>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {on('water') ? <Quick icon="water" label="+250 ml" onPress={() => addWater(250)} /> : null}
+          {on('water') ? <Quick icon="water-outline" label="+500 ml" onPress={() => addWater(500)} /> : null}
+          {on('nutrition') ? <Quick icon="restaurant-outline" label="Log meal" onPress={() => go('/nutrition')} /> : null}
+          {on('meds') && dosesDue.length > dosesTaken ? <Quick icon="medkit-outline" label="Take meds" onPress={() => go('/meds')} /> : null}
+          {on('tasks') ? <Quick icon="add-circle-outline" label="Add task" onPress={() => go('/tasks')} /> : null}
+          {on('body') ? <Quick icon="scale-outline" label="Weigh in" onPress={() => go('/body')} /> : null}
+          {on('training') ? <Quick icon="moon-outline" label="Log sleep" onPress={() => go('/training')} /> : null}
+          {on('notes') ? <Quick icon="create-outline" label="Note" onPress={() => go('/notes')} /> : null}
+        </ScrollView>
+      </FadeIn>
 
-      {isMuslim ? (
-      <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <H2>Prayers today</H2>
-          <Muted>{prayersDone(todayPrayer)}/5 · streak {pStreak}d</Muted>
-        </Row>
-        <Row gap={8} style={{ flexWrap: 'wrap' }}>
-          {PRAYERS.map((p) => {
-            const on = !!todayPrayer?.[p.key];
-            return (
-              <Pressable
-                key={p.key}
-                onPress={() => togglePrayer(p.key)}
-                style={{
-                  flex: 1,
-                  minWidth: 58,
-                  paddingVertical: 10,
-                  borderRadius: 12,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor: on ? c.accent : c.border,
-                  backgroundColor: on ? c.accentSoft : c.cardAlt,
-                }}
-              >
-                <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={on ? c.accent : c.muted} />
-                <Text style={{ color: on ? c.accent : c.text, fontWeight: '700', fontSize: 12, marginTop: 3 }}>{p.label}</Text>
-              </Pressable>
-            );
-          })}
-        </Row>
-      </Card>
+      {/* Up next */}
+      {on('notifications') && d.upNext.length ? (
+        <Card onPress={() => go('/notifications')}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Up next</H2>
+            <Text style={{ color: c.accent, fontWeight: '700' }}>All</Text>
+          </Row>
+          {d.upNext.map((r) => (
+            <Pressable key={r.key} onPress={() => go(r.url)}>
+              <Row gap={12}>
+                <Text style={{ color: c.muted, width: 70, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{fmt12(hhmm(r.at))}</Text>
+                <Text style={{ color: c.text, flex: 1, fontWeight: '600' }} numberOfLines={1}>{r.label}</Text>
+                <Ionicons name="chevron-forward" size={14} color={c.muted} />
+              </Row>
+            </Pressable>
+          ))}
+        </Card>
       ) : null}
 
-      <Row gap={10} style={{ flexWrap: 'wrap' }}>
-        {isMuslim ? (
-          <Stat label="Prayer streak" icon="moon-outline" value={`${pStreak}d`} sub="all 5 prayed" tone={pStreak > 0 ? 'good' : 'neutral'} />
-        ) : null}
-        <Stat
-          label="Habits (7d)"
-          icon="flame-outline"
-          value={possible ? `${habitPct}%` : '—'}
-          sub={possible ? `${done}/${possible} check-offs` : 'add habits to build'}
-          tone={habitPct >= 80 ? 'good' : habitPct < 50 && possible ? 'bad' : 'neutral'}
-        />
-        <Stat
-          label="Tasks due"
-          icon="checkbox-outline"
-          value={String(d.openTasks)}
-          sub={`${d.highTasks} high priority open`}
-          tone={d.openTasks > 0 ? 'bad' : 'good'}
-        />
-      </Row>
+      {/* Tiles */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{tiles}</View>
 
-      {d.stops.length ? (
-        <Card>
+      {/* Cycle */}
+      {ci ? (
+        <Card onPress={() => go('/period')} style={{ backgroundColor: tint('#F43F5E', c.dark ? 0.12 : 0.07), borderColor: tint('#F43F5E', 0.3) }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Row gap={8}>
+              <Ionicons name="flower" size={18} color="#F43F5E" />
+              <H2>Cycle</H2>
+            </Row>
+            {ci.phase ? <Text style={{ color: '#F43F5E', fontWeight: '800' }}>{ci.phase} · day {ci.cycleDay}</Text> : null}
+          </Row>
+          <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>{cycleHeadline(ci, prettyDate).big}</Text>
+          <Muted>{cycleHeadline(ci, prettyDate).line}</Muted>
+        </Card>
+      ) : null}
+
+      {/* Prayers */}
+      {isMuslim ? (
+        <Card onPress={() => go('/prayers')}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Prayers</H2>
+            <Muted>{prayerExcused ? 'excused today 🌸' : `${prayersDone(todayPrayer)}/5 · streak ${pStreak}d`}</Muted>
+          </Row>
+          {!prayerExcused ? (
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              {PRAYERS.map((pr) => {
+                const done = !!todayPrayer?.[pr.key];
+                return (
+                  <Pressable
+                    key={pr.key}
+                    onPress={() => {
+                      tap();
+                      togglePrayer(pr.key);
+                    }}
+                    style={{ flex: 1, minWidth: 56, paddingVertical: 10, borderRadius: 12, alignItems: 'center', borderWidth: 1, borderColor: done ? c.accent : c.border, backgroundColor: done ? c.accentSoft : c.cardAlt }}
+                  >
+                    <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={done ? c.accent : c.muted} />
+                    <Text style={{ color: done ? c.accent : c.text, fontWeight: '700', fontSize: 12, marginTop: 3 }}>{pr.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </Row>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* Quitting */}
+      {on('habits') && d.stops.length ? (
+        <Card onPress={() => go('/habits')}>
           <H2>Clean streaks</H2>
           {d.stops.map((h) => {
             const s = cleanStreak(h, d.stopLogs);
-            return (
-              h.goal_days ? (
-                <Progress key={h.id} label={h.habit_name} value={s} max={h.goal_days} unit="d" color={c.accent} />
-              ) : (
-                <Row key={h.id} style={{ justifyContent: 'space-between' }}>
-                  <Text style={{ color: c.text, fontWeight: '700' }}>{h.habit_name}</Text>
-                  <Text style={{ color: c.accent, fontWeight: '800' }}>{s}d clean</Text>
-                </Row>
-              )
+            return h.goal_days ? (
+              <Progress key={h.id} label={h.habit_name} value={s} max={h.goal_days} unit="d" />
+            ) : (
+              <Row key={h.id} style={{ justifyContent: 'space-between' }}>
+                <Text style={{ color: c.text, fontWeight: '700' }}>{h.habit_name}</Text>
+                <Text style={{ color: c.accent, fontWeight: '800' }}>{s}d clean</Text>
+              </Row>
             );
           })}
         </Card>
       ) : null}
 
-      <Card>
-        <H2>Calories · 7 days</H2>
-        <Muted>avg {Math.round(avgCal)} on logged days · target {calT}</Muted>
-        <Bars data={calSeries} format={fmtCompact} />
-      </Card>
-      <Card>
-        <H2>Sleep · 7 days</H2>
-        <Muted>avg {avgSleep.toFixed(1)}h on logged nights</Muted>
-        <Bars data={sleepSeries} color={c.info} format={(v) => `${v.toFixed(1)}h`} />
-      </Card>
-      <Card>
-        <H2>Training volume · 7 days</H2>
-        <Muted>weight × reps · total {fmtCompact(sum(volSeries, (x) => x.value))}</Muted>
-        <Bars data={volSeries} color={c.warn} format={fmtCompact} />
-      </Card>
-      <Card>
-        <H2>Net finance · 7 days</H2>
-        <Muted>income − expenses · net {fmtMoney(sum(finSeries, (x) => x.value))}</Muted>
-        <Bars data={finSeries} format={fmtMoney} />
-      </Card>
+      {on('insights') ? (
+        <Card onPress={() => go('/insights')}>
+          <Row gap={12}>
+            <Ionicons name="analytics" size={22} color={c.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontWeight: '800' }}>See your trends</Text>
+              <Muted>Charts for the last 7, 30 and 90 days</Muted>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={c.muted} />
+          </Row>
+        </Card>
+      ) : null}
+      <View style={{ height: 8 }} />
+      <Text style={{ color: c.muted, textAlign: 'center', fontSize: 12 }}>Kai: The Personal Tracker</Text>
     </Screen>
+  );
+}
+
+function Tile({
+  icon, color, title, value, sub, progress, onPress, locked,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  color: string;
+  title: string;
+  value: string;
+  sub: string;
+  progress?: number;
+  onPress: () => void;
+  locked?: boolean;
+}) {
+  const c = useTheme();
+  return (
+    <Card onPress={onPress} style={{ flexBasis: '47%', flexGrow: 1, minWidth: 150, gap: 10, padding: 14 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: tint(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={locked ? 'lock-closed' : icon} size={17} color={color} />
+        </View>
+        {progress != null ? (
+          <ProgressRing size={34} stroke={4} progress={progress} color={color}>
+            {progress >= 1 ? <Ionicons name="checkmark" size={14} color={color} /> : null}
+          </ProgressRing>
+        ) : (
+          <Ionicons name="chevron-forward" size={16} color={c.muted} />
+        )}
+      </Row>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: c.muted, fontSize: 12, fontWeight: '700' }}>{title}</Text>
+        <Text style={{ color: c.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{value}</Text>
+        <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={2}>{sub}</Text>
+      </View>
+    </Card>
+  );
+}
+
+function Quick({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 99,
+        backgroundColor: c.card, borderWidth: 1, borderColor: c.border, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.96 : 1 }],
+      })}
+    >
+      <Ionicons name={icon} size={16} color={c.accent} />
+      <Text style={{ color: c.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+    </Pressable>
   );
 }

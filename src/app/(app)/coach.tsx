@@ -16,14 +16,17 @@ import { ChatBubble } from '@/components/ChatBubble';
 import { Chip, confirmAsync, IconBtn, Muted, Row } from '@/components/ui';
 import { coachChat, type ChatMessage } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
-import { useTheme } from '@/lib/theme';
+import { useKeyboardHeight } from '@/lib/keyboard';
+import { useTheme, screenBg } from '@/lib/theme';
 
 const CHIPS = [
+  'Plan my day',
   'Analyze my last 7 days',
-  'How is my sleep affecting my workouts?',
-  'Summarize my pending high-priority tasks',
-  'Am I hitting my protein target?',
+  'What should I do first today?',
   'Where am I slipping on my habits?',
+  'How is my sleep affecting everything?',
+  'Am I on track with money?',
+  'Am I hitting my protein target?',
   'Give me one thing to fix tomorrow',
 ];
 
@@ -35,6 +38,7 @@ export default function Coach() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const kb = useKeyboardHeight();
   // A screen (e.g. the cycle guide) can open Kai with a ready question: /coach?q=...
   const { q } = useLocalSearchParams<{ q?: string }>();
   const sentQ = useRef<string | null>(null);
@@ -66,10 +70,14 @@ export default function Coach() {
     setInput('');
     setBusy(true);
     try {
-      const reply = await coachChat(prompt, history);
+      // Never leave the composer locked: give up after 60 s with a clear message.
+      const reply = await Promise.race([
+        coachChat(prompt, history),
+        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('Kai took too long to answer. Try again.')), 60_000)),
+      ]);
       setMessages((m) => [...m, { role: 'assistant', content: reply || '(no reply)' }]);
     } catch (e: any) {
-      setMessages((m) => [...m, { role: 'assistant', content: `Error: ${e?.message ?? e}` }]);
+      setMessages((m) => [...m, { role: 'assistant', content: `⚠️ ${e?.message ?? e}` }]);
     } finally {
       setBusy(false);
     }
@@ -93,10 +101,11 @@ export default function Coach() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: c.bg }}
+      style={{ flex: 1, backgroundColor: screenBg(c) }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}
     >
+      <View style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
       <ScrollView
         ref={scroll as never}
         contentContainerStyle={{ padding: 16, gap: 10, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 }}
@@ -109,8 +118,8 @@ export default function Coach() {
               <Text style={{ color: c.text, fontSize: 18, fontWeight: '800' }}>Hey{firstName ? ` ${firstName}` : ''}, I'm Kai.</Text>
             </Row>
             <Muted>
-              Let's tackle your tasks, habits and fitness goals today. I can see your last 90 days of food, training,
-              sleep, habits, tasks and money, so ask me anything or tap a prompt below.
+              I'm your life coach. I can see what you log here: tasks, habits, health, money and more. I can plan your day,
+              find what's slipping and pick the one move that matters most. Ask me anything, or tap a prompt below.
             </Muted>
           </View>
         ) : (
@@ -124,7 +133,7 @@ export default function Coach() {
         {busy ? (
           <Row gap={8} style={{ paddingVertical: 6 }}>
             <ActivityIndicator color={c.accent} />
-            <Muted>Reading your numbers…</Muted>
+            <Muted>Kai is thinking…</Muted>
           </Row>
         ) : null}
       </ScrollView>
@@ -177,6 +186,7 @@ export default function Coach() {
             <Ionicons name="arrow-up" size={22} color={c.accentText} />
           </Pressable>
         </Row>
+      </View>
       </View>
     </KeyboardAvoidingView>
   );

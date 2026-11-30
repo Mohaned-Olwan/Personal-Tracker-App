@@ -17,8 +17,9 @@ import {
   Row,
   Screen,
 } from '@/components/ui';
+import { toast } from '@/components/motion';
 import { useAuth } from '@/lib/auth';
-import { analyze, CYCLE_COLORS, dayMap, FLOWS, MOODS, PHASE_GUIDE, SYMPTOMS } from '@/lib/cycle';
+import { analyze, cycleHeadline, CYCLE_COLORS, dayMap, FLOWS, MOODS, PHASE_GUIDE, SYMPTOMS } from '@/lib/cycle';
 import { addDays, diffDays, fromYMD, MONTH_NAMES, prettyDate, today, toYMD } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
@@ -59,12 +60,14 @@ export default function Period() {
   const startOn = async (d: string) => {
     const { error } = await supabase.from('period_cycles').upsert({ user_id: uid, start_date: d, end_date: null }, { onConflict: 'user_id,start_date' });
     if (error) return notify('Could not save', error.message);
+    toast('Period logged 🌸', { icon: 'flower' });
     reload();
   };
   const endOn = async (cy: PeriodCycle, d: string) => {
     if (d < cy.start_date) return notify('End date is before the start');
     const { error } = await supabase.from('period_cycles').update({ end_date: d }).eq('id', cy.id);
     if (error) return notify('Could not save', error.message);
+    toast('Period end saved');
     reload();
   };
   const removeCycle = async (cy: PeriodCycle) => {
@@ -75,18 +78,7 @@ export default function Period() {
   };
 
   /* ----- hero text ----- */
-  let big = '—';
-  let line = 'Log the first day of your last period to start predictions.';
-  if (info.ongoing) {
-    big = `Day ${info.cycleDay}`;
-    line = 'of your period';
-  } else if (info.lateBy > 0) {
-    big = `${info.lateBy} day${info.lateBy === 1 ? '' : 's'} late`;
-    line = `Expected ${prettyDate(info.nextStart!)}`;
-  } else if (info.daysUntilNext != null) {
-    big = info.daysUntilNext === 0 ? 'Today' : `${info.daysUntilNext} day${info.daysUntilNext === 1 ? '' : 's'}`;
-    line = info.daysUntilNext === 0 ? 'Period expected today' : `until next period · ${prettyDate(info.nextStart!)}`;
-  }
+  const { big, line } = cycleHeadline(info, prettyDate);
 
   const ongoingCycle = info.ongoing;
   const selectedCycle = cycles.find((cy) => cy.start_date <= selected && (cy.end_date ?? addDays(cy.start_date, info.avgPeriod - 1)) >= selected);
@@ -104,7 +96,7 @@ export default function Period() {
                 {info.phase} phase · cycle day {info.cycleDay}
               </Text>
             ) : null}
-            <Text style={{ color: c.text, fontSize: 36, fontWeight: '800', letterSpacing: -1 }}>{big}</Text>
+            <Text style={{ color: c.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.6 }}>{big}</Text>
             <Text style={{ color: c.muted, fontSize: 15 }}>{line}</Text>
           </View>
           <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: CYCLE_COLORS.period, alignItems: 'center', justifyContent: 'center' }}>
@@ -263,6 +255,7 @@ function DayLog({
       .upsert({ user_id: uid, log_date: date, flow, symptoms, mood, note: note.trim() || null }, { onConflict: 'user_id,log_date' });
     setBusy(false);
     if (error) return notify('Save failed', error.message);
+    toast('Day logged');
     onSaved();
   };
 

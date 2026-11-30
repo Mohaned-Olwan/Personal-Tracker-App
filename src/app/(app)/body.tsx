@@ -19,6 +19,7 @@ import {
   Segmented,
   Stat,
 } from '@/components/ui';
+import { toast } from '@/components/motion';
 import { useAuth } from '@/lib/auth';
 import { bmiCategory, calcBmi } from '@/lib/body';
 import { addDays, prettyDate, today } from '@/lib/date';
@@ -92,6 +93,7 @@ export default function Body() {
       const b = calcBmi(w, profile?.height_cm);
       if (b != null && b !== profile?.bmi) updateProfile({ bmi: b }).catch(() => {});
     }
+    toast(w != null ? `Weigh-in saved · ${w} kg` : 'Measurements saved', { icon: 'scale' });
     reload();
   };
 

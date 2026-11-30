@@ -2,15 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FadeIn } from '@/components/motion';
 import { Btn, notify } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { useTheme } from '@/lib/theme';
+import { useTheme, screenBg } from '@/lib/theme';
 
 const FEATURES: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
-  { icon: 'nutrition-outline', text: 'Calories & protein with AI meal estimates' },
-  { icon: 'moon-outline', text: 'Prayers, sleep and training in one log' },
-  { icon: 'flame-outline', text: 'Habits to build, habits to kill — with streaks' },
-  { icon: 'chatbubble-ellipses-outline', text: 'Kai, your AI coach, reads your actual data' },
+  { icon: 'sparkles-outline', text: 'Kai, a life coach that reads what you log' },
+  { icon: 'grid-outline', text: 'Tasks by priority, habits with alarms, notes' },
+  { icon: 'heart-outline', text: 'Food, water, sleep, training & medicines' },
+  { icon: 'wallet-outline', text: 'Money and debts: who owes who' },
+  { icon: 'notifications-outline', text: 'Reminders that keep everything on track' },
 ];
 
 export default function Login() {
@@ -30,20 +32,20 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: screenBg(c) }]}>
       <View style={styles.inner}>
         <Image source={require('../../assets/icon.png')} style={styles.logo} />
         <Text style={[styles.title, { color: c.text }]}>Kai</Text>
         <Text style={{ color: c.accent, fontWeight: '800', letterSpacing: 2, fontSize: 12, marginTop: 2 }}>THE PERSONAL TRACKER</Text>
         <Text style={[styles.sub, { color: c.muted }]}>
-          Track it daily. Measure it honestly. Fix what the numbers show.
+          Your whole life, on track. One app for your health, habits, tasks and money, with a coach in your pocket.
         </Text>
         <View style={{ gap: 12, marginVertical: 28, alignSelf: 'stretch' }}>
-          {FEATURES.map((f) => (
-            <View key={f.text} style={styles.feature}>
+          {FEATURES.map((f, i) => (
+            <FadeIn key={f.text} delay={150 + i * 90} style={styles.feature}>
               <Ionicons name={f.icon} size={20} color={c.accent} />
               <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{f.text}</Text>
-            </View>
+            </FadeIn>
           ))}
         </View>
         <Btn title="Continue with Google" icon="logo-google" onPress={onSignIn} loading={busy} style={{ alignSelf: 'stretch' }} />

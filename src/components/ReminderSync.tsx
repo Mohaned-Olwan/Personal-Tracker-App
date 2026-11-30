@@ -15,6 +15,8 @@ export function ReminderSync() {
     ? JSON.stringify([
         profile.religion, profile.notif_prayers, profile.notif_food, profile.notif_weight,
         profile.food_reminder_times, profile.wake_time, profile.latitude, profile.longitude, profile.name,
+        profile.hidden_tabs, profile.notif_water, profile.water_interval_min, profile.water_goal_ml,
+        profile.notif_tasks, profile.notif_habits, profile.notif_meds, profile.gender,
       ])
     : '';
 

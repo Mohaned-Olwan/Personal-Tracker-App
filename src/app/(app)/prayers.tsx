@@ -3,7 +3,9 @@ import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Card, DateStepper, H2, Muted, notify, Row, Screen, Stat } from '@/components/ui';
+import { toast } from '@/components/motion';
 import { useAuth } from '@/lib/auth';
+import { periodDaySet } from '@/lib/reminders';
 import { lastNDays, today, weekday } from '@/lib/date';
 import { prayersDone, prayerStreak } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
@@ -18,12 +20,19 @@ export default function Prayers() {
   const { session, profile } = useAuth();
   const [date, setDate] = useState(today());
   const [rows, setRows] = useState<PrayerRow[]>([]);
+  const [excused, setExcused] = useState<Set<string>>(new Set());
   const history = lastNDays(14);
 
   const { refreshing, reload } = useLoader(async () => {
     const from = [lastNDays(90)[0], date].sort()[0];
-    const res = await supabase.from('prayers').select('*').gte('log_date', from).order('log_date');
+    const [res, cy] = await Promise.all([
+      supabase.from('prayers').select('*').gte('log_date', from).order('log_date'),
+      profile?.gender === 'female'
+        ? supabase.from('period_cycles').select('start_date,end_date').gte('start_date', [lastNDays(110)[0], date].sort()[0])
+        : Promise.resolve({ data: [] }),
+    ]);
     setRows(must(res));
+    setExcused(periodDaySet((cy.data as { start_date: string; end_date: string | null }[]) ?? [], profile?.period_length_days ?? 5));
   }, [date]);
 
   const cur = rows.find((r) => r.log_date === date) ?? blank(date);
@@ -36,17 +45,32 @@ export default function Prayers() {
       .from('prayers')
       .upsert({ ...row, user_id: session!.user.id }, { onConflict: 'user_id,log_date' });
     if (error) notify('Save failed', error.message);
+    else if (!cur[key]) toast(prayersDone(next) === 5 ? 'All 5 prayed — مبارك' : `${PRAYERS.find((p) => p.key === key)?.label} logged`, { icon: 'moon' });
   };
 
-  const last7 = lastNDays(7);
+  // Period days don't count for or against her.
+  const last7 = lastNDays(7).filter((d) => !excused.has(d));
   const done7 = last7.reduce((n, d) => n + prayersDone(rows.find((r) => r.log_date === d)), 0);
   const fajr7 = last7.filter((d) => rows.find((r) => r.log_date === d)?.fajr).length;
+  const isExcused = excused.has(date);
 
   if (profile?.religion !== 'muslim') return <Redirect href="/" />;
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
       <DateStepper date={date} onChange={setDate} />
+      {isExcused ? (
+        <Card style={{ borderColor: '#F43F5E66' }}>
+          <Row gap={10}>
+            <Ionicons name="flower" size={22} color="#F43F5E" />
+            <View style={{ flex: 1 }}>
+              <H2>Excused today</H2>
+              <Muted>You're on your period, so prayers are paused. This day won't count against your streak or stats, and there are no prayer reminders.</Muted>
+            </View>
+          </Row>
+        </Card>
+      ) : null}
+      {!isExcused ? (
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <H2>{prayersDone(cur)}/5 prayed</H2>
@@ -77,11 +101,12 @@ export default function Prayers() {
           );
         })}
       </Card>
+      ) : null}
 
       <Row gap={10} style={{ flexWrap: 'wrap' }}>
-        <Stat label="Full-day streak" value={`${prayerStreak(rows)}d`} icon="flame-outline" tone="good" />
-        <Stat label="Last 7 days" value={`${done7}/35`} sub={`${Math.round((done7 / 35) * 100)}%`} icon="stats-chart-outline" />
-        <Stat label="Fajr (7d)" value={`${fajr7}/7`} icon="sunny-outline" tone={fajr7 >= 6 ? 'good' : fajr7 <= 3 ? 'bad' : 'neutral'} />
+        <Stat label="Full-day streak" value={`${prayerStreak(rows, excused)}d`} icon="flame-outline" tone="good" />
+        <Stat label="Last 7 days" value={`${done7}/${last7.length * 5}`} sub={last7.length ? `${Math.round((done7 / (last7.length * 5)) * 100)}%` : 'excused'} icon="stats-chart-outline" />
+        <Stat label="Fajr (7d)" value={`${fajr7}/${last7.length}`} icon="sunny-outline" tone={fajr7 >= last7.length - 1 ? 'good' : fajr7 <= last7.length / 2 ? 'bad' : 'neutral'} />
       </Row>
 
       <Card>
@@ -103,19 +128,22 @@ export default function Prayers() {
                   <Text style={{ width: 64, color: d === date ? c.accent : c.muted, fontSize: 12, fontWeight: '700' }}>
                     {weekday(d)} {d.slice(8)}
                   </Text>
-                  {PRAYERS.map((p) => (
-                    <View
-                      key={p.key}
-                      style={{
-                        flex: 1,
-                        height: 16,
-                        borderRadius: 5,
-                        backgroundColor: r?.[p.key] ? c.accent : c.cardAlt,
-                        borderWidth: 1,
-                        borderColor: r?.[p.key] ? c.accent : c.border,
-                      }}
-                    />
-                  ))}
+                  {PRAYERS.map((p) => {
+                    const ex = excused.has(d);
+                    return (
+                      <View
+                        key={p.key}
+                        style={{
+                          flex: 1,
+                          height: 16,
+                          borderRadius: 5,
+                          backgroundColor: ex ? '#F43F5E33' : r?.[p.key] ? c.accent : c.cardAlt,
+                          borderWidth: 1,
+                          borderColor: ex ? '#F43F5E55' : r?.[p.key] ? c.accent : c.border,
+                        }}
+                      />
+                    );
+                  })}
                 </Row>
               </Pressable>
             );

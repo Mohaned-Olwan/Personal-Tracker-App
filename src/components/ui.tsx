@@ -3,6 +3,8 @@ import React from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
+  Dimensions,
   Platform,
   Pressable,
   RefreshControl,
@@ -16,8 +18,11 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { addDays, isValidYMD, prettyDate, today } from '@/lib/date';
+import { addDays, prettyDate, today } from '@/lib/date';
+import { useKeyboardHeight } from '@/lib/keyboard';
 import { radius, useTheme } from '@/lib/theme';
+import { FadeIn, StaggerCtx, tap, usePressScale } from './motion';
+import { DateField } from './pickers';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -37,13 +42,41 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const c = useTheme();
-  const inner = <View style={[styles.inner, contentStyle]}>{children}</View>;
-  if (!scroll) return <View style={[styles.flex, { backgroundColor: c.bg }]}>{inner}</View>;
+  const kb = useKeyboardHeight();
+  const ref = React.useRef<{ scrollTo: (o: { x?: number; y?: number; animated?: boolean }) => void } | null>(null);
+  const y = React.useRef(0);
+  const counter = React.useRef(0);
+  const stagger = React.useMemo(() => ({ next: () => counter.current++ }), []);
+  const bg = c.gradient ? 'transparent' : c.bg;
+
+  // Native: when the keyboard opens, scroll the focused field above it.
+  React.useEffect(() => {
+    if (!kb || Platform.OS === 'web') return;
+    const t = setTimeout(() => {
+      const input: any = (TextInput as any).State?.currentlyFocusedInput?.();
+      if (!input?.measureInWindow) return;
+      input.measureInWindow((_x: number, iy: number, _w: number, ih: number) => {
+        const visibleBottom = Dimensions.get('window').height - kb - 24;
+        if (iy + ih > visibleBottom) ref.current?.scrollTo({ y: y.current + (iy + ih - visibleBottom), animated: true });
+      });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [kb]);
+
+  const inner = (
+    <StaggerCtx.Provider value={stagger}>
+      <View style={[styles.inner, contentStyle]}>{children}</View>
+    </StaggerCtx.Provider>
+  );
+  if (!scroll) return <View style={[styles.flex, { backgroundColor: bg, paddingBottom: kb }]}>{inner}</View>;
   return (
     <ScrollView
-      style={[styles.flex, { backgroundColor: c.bg }]}
-      contentContainerStyle={styles.scrollContent}
+      ref={ref as never}
+      style={[styles.flex, { backgroundColor: bg }]}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: kb }]}
       keyboardShouldPersistTaps="handled"
+      onScroll={(e) => (y.current = e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={32}
       refreshControl={
         onRefresh ? (
           <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.accent} />
@@ -59,20 +92,40 @@ export function Card({
   children,
   style,
   onPress,
+  animate = true,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
+  animate?: boolean;
 }) {
   const c = useTheme();
-  const base = [styles.card, { backgroundColor: c.card, borderColor: c.border }, style];
-  if (onPress)
-    return (
-      <Pressable onPress={onPress} style={({ pressed }) => [base, pressed && { opacity: 0.75 }]}>
+  const press = usePressScale(0.98);
+  const glass = c.gradient && Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px)' } as ViewStyle) : null;
+  // Layout keys (used when cards sit in a grid) must live on the outermost wrapper.
+  const flat = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
+  const { flex, flexBasis, flexGrow, flexShrink, minWidth, maxWidth, width, alignSelf, ...inner } = flat;
+  const outer: ViewStyle = { flex, flexBasis, flexGrow, flexShrink, minWidth, maxWidth, width, alignSelf };
+  const hasOuter = Object.values(outer).some((v) => v !== undefined);
+  const base = [styles.card, { backgroundColor: c.card, borderColor: c.border }, glass, inner];
+  const body = onPress ? (
+    <Animated.View style={[press.style, !animate && hasOuter ? outer : null]}>
+      <Pressable
+        onPress={() => {
+          tap();
+          onPress();
+        }}
+        onPressIn={press.onPressIn}
+        onPressOut={press.onPressOut}
+        style={base}
+      >
         {children}
       </Pressable>
-    );
-  return <View style={base}>{children}</View>;
+    </Animated.View>
+  ) : (
+    <View style={[base, !animate && hasOuter ? outer : null]}>{children}</View>
+  );
+  return animate ? <FadeIn style={hasOuter ? outer : undefined}>{body}</FadeIn> : body;
 }
 
 export function Row({
@@ -166,9 +219,14 @@ export function Btn({
           : 'transparent';
   const fg =
     variant === 'primary' ? c.accentText : variant === 'danger' ? c.danger : variant === 'ghost' ? c.accent : c.text;
+  const press = usePressScale(0.96);
+  const flexStyle = StyleSheet.flatten(style) ?? {};
   return (
+    <Animated.View style={[press.style, flexStyle.flex != null ? { flex: flexStyle.flex } : null, flexStyle.alignSelf ? { alignSelf: flexStyle.alignSelf } : null]}>
     <Pressable
       onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.btn,
@@ -187,6 +245,7 @@ export function Btn({
         </Row>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 
@@ -304,64 +363,59 @@ export function Check({
   checked,
   onPress,
   size = 24,
+  color,
 }: {
   checked: boolean;
   onPress?: () => void;
   size?: number;
+  color?: string;
 }) {
   const c = useTheme();
+  const col = color ?? c.accent;
+  const s = React.useRef(new Animated.Value(1)).current;
+  const prev = React.useRef(checked);
+  React.useEffect(() => {
+    if (checked && !prev.current) {
+      s.setValue(0.6);
+      Animated.spring(s, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 18, bounciness: 16 }).start();
+    }
+    prev.current = checked;
+  }, [checked, s]);
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (!checked) tap('success');
+        onPress?.();
+      }}
       hitSlop={8}
-      style={[
-        styles.check,
-        {
-          width: size,
-          height: size,
-          borderColor: checked ? c.accent : c.border,
-          backgroundColor: checked ? c.accent : 'transparent',
-        },
-      ]}
     >
-      {checked ? <Ionicons name="checkmark" size={size - 6} color={c.accentText} /> : null}
+      <Animated.View
+        style={[
+          styles.check,
+          {
+            width: size,
+            height: size,
+            borderColor: checked ? col : c.border,
+            backgroundColor: checked ? col : 'transparent',
+            transform: [{ scale: s }],
+          },
+        ]}
+      >
+        {checked ? <Ionicons name="checkmark" size={size - 6} color={c.accentText} /> : null}
+      </Animated.View>
     </Pressable>
   );
 }
 
 export function DateStepper({ date, onChange }: { date: string; onChange: (d: string) => void }) {
   const c = useTheme();
-  const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState(date);
-  React.useEffect(() => setDraft(date), [date]);
   const isToday = date === today();
   return (
     <View style={[styles.dateStepper, { backgroundColor: c.card, borderColor: c.border }]}>
       <IconBtn name="chevron-back" onPress={() => onChange(addDays(date, -1))} color={c.text} label="Previous day" />
-      {editing ? (
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          autoFocus
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={c.muted}
-          onBlur={() => {
-            setEditing(false);
-            if (isValidYMD(draft)) onChange(draft);
-            else setDraft(date);
-          }}
-          onSubmitEditing={() => {
-            setEditing(false);
-            if (isValidYMD(draft)) onChange(draft);
-          }}
-          style={[styles.dateInput, { color: c.text }]}
-        />
-      ) : (
-        <Pressable onPress={() => setEditing(true)} style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ color: c.text, fontWeight: '700', fontSize: 16 }}>{prettyDate(date)}</Text>
-          <Text style={{ color: c.muted, fontSize: 12 }}>{date}</Text>
-        </Pressable>
-      )}
+      <View style={{ flex: 1 }}>
+        <DateField value={date} onChange={(d) => d && onChange(d)} placeholder={prettyDate(date)} />
+      </View>
       {!isToday ? (
         <Pressable onPress={() => onChange(today())} hitSlop={6}>
           <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13, paddingHorizontal: 4 }}>Today</Text>
@@ -402,9 +456,21 @@ export function Progress({
         </Text>
       </Row>
       <View style={[styles.track, { backgroundColor: c.cardAlt }]}>
-        <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: fill }]} />
+        <AnimatedFill pct={pct} color={fill} />
       </View>
     </View>
+  );
+}
+
+function AnimatedFill({ pct, color }: { pct: number; color: string }) {
+  const v = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    Animated.timing(v, { toValue: pct, duration: 700, useNativeDriver: false }).start();
+  }, [pct, v]);
+  return (
+    <Animated.View
+      style={[styles.fill, { backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
+    />
   );
 }
 
@@ -584,7 +650,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 6,
   },
-  dateInput: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', paddingVertical: 6 },
   track: { height: 10, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
   stat: { flex: 1, minWidth: 140, borderWidth: 1, borderRadius: radius.lg, padding: 14, gap: 4 },

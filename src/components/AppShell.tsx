@@ -15,8 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
-import { SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
-import { useTheme } from '@/lib/theme';
+import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
+import { screenBg, solid, useTheme } from '@/lib/theme';
 
 const PANEL_W = 290;
 const WIDE = 1000; // at or above this width the sidebar is always visible
@@ -32,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
   const wide = width >= WIDE;
+  const { profile } = useAuth();
 
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current; // 0 closed -> 1 open
@@ -73,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const title = titleFor(pathname);
 
   const topBar = (
-    <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: c.bg }]}>
+    <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: screenBg(c) }]}>
       {!wide ? (
         <Pressable
           onPress={() => animate(open ? 0 : 1)}
@@ -87,11 +88,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
         {title}
       </Text>
-      {pathname !== '/reminders' ? (
+      {pathname !== '/notifications' && moduleOn(profile, 'notifications') ? (
         <Pressable
-          onPress={() => router.navigate('/reminders' as never)}
+          onPress={() => router.navigate('/notifications' as never)}
           hitSlop={10}
-          accessibilityLabel="Reminders"
+          accessibilityLabel="Notifications"
           style={({ pressed }) => [styles.menuBtn, { backgroundColor: c.card, borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
         >
           <Ionicons name="notifications-outline" size={19} color={c.text} />
@@ -102,13 +103,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (wide) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c.bg }}>
-        <View style={[styles.pinned, { borderColor: c.border, backgroundColor: c.card }]}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: screenBg(c) }}>
+        <View style={[styles.pinned, { borderColor: c.border, backgroundColor: c.gradient ? c.card : c.card }]}>
           <SidebarContent pathname={pathname} onSelect={go} insetsTop={insets.top} />
         </View>
         <View style={{ flex: 1 }}>
           {topBar}
-          {children}
+          <PageTransition id={pathname}>{children}</PageTransition>
         </View>
       </View>
     );
@@ -120,12 +121,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const contentScale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] });
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ flex: 1, backgroundColor: screenBg(c) }}>
       <Animated.View
         style={{ flex: 1, transform: [{ translateX: contentShift }, { scale: contentScale }] }}
       >
         {topBar}
-        {children}
+        <PageTransition id={pathname}>{children}</PageTransition>
       </Animated.View>
 
       {open ? (
@@ -136,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Animated.View
             style={[
               styles.panel,
-              { width: PANEL_W, backgroundColor: c.card, borderColor: c.border, transform: [{ translateX }] },
+              { width: PANEL_W, backgroundColor: solid(c), borderColor: c.border, transform: [{ translateX }] },
             ]}
           >
             <SidebarContent pathname={pathname} onSelect={go} insetsTop={insets.top} progress={progress} />
@@ -198,6 +199,7 @@ function SidebarContent({
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: c.text, fontWeight: '800', fontSize: 16 }}>Kai</Text>
+          <Text style={{ color: c.muted, fontSize: 11, fontWeight: '700' }}>Your life, on track</Text>
           <Text style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
             {profile?.name ?? ''}
           </Text>
@@ -213,6 +215,27 @@ function SidebarContent({
       </ScrollView>
       <View style={{ padding: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>{row(SETTINGS_ITEM)}</View>
     </View>
+  );
+}
+
+/** Each time the page changes, the new page fades and rises in. */
+function PageTransition({ id, children }: { id: string; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    v.setValue(0);
+    Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [id, v]);
+  return (
+    <Animated.View
+      style={{ flex: 1, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}
+    >
+      {children}
+    </Animated.View>
   );
 }
 

@@ -1,5 +1,5 @@
 // =====================================================================
-// ai-assistant  (v2) — coach persona: Kai
+// ai-assistant  (v3) — coach persona: Kai, life coach
 // Modes:
 //   estimate_macros  -> { estimate, saved }                     (unchanged)
 //   chat             -> { reply }                                (90-day context)
@@ -38,6 +38,8 @@ async function callLLM(messages: Msg[], jsonMode = false): Promise<string> {
   for (const p of providers) {
     try {
       const res = await fetch(p.url!, {
+        // A slow provider used to hang the chat for 1-2 minutes; give up and fall back instead.
+        signal: AbortSignal.timeout(35_000),
         method: "POST",
         headers: { Authorization: `Bearer ${p.key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -49,7 +51,10 @@ async function callLLM(messages: Msg[], jsonMode = false): Promise<string> {
       });
       if (res.ok) {
         const data = await res.json();
-        return data.choices[0].message.content;
+        const content = data?.choices?.[0]?.message?.content;
+        if (typeof content === "string" && content.trim()) return content;
+        lastError = `${p.model}: empty reply`;
+        continue;
       }
       lastError = `${p.model} (${res.status}): ${await res.text()}`;
     } catch (err) {
@@ -275,6 +280,7 @@ const CYCLE_COACHING = `CYCLE-AWARE COACHING (only when cycle_now is present):
 - Interpret weight with the cycle: late-luteal and early-period scale jumps of 0.5–2 kg are usually water, not fat.
   Compare to the same phase last cycle before concluding anything.
 - If she's on a cut, it's fine to place +100–200 kcal on late-luteal days as long as the WEEKLY average stays on target.
+- During her period, prayers are excused (Islamic ruling) — never count those days as missed prayers.
 - Cycle predictions are estimates — never present them as contraception or medical advice.`;
 
 // ---------------------------------------------------------------------
@@ -292,7 +298,7 @@ async function buildContext(sb: SupabaseClient) {
   const gte = (t: string, cols = "*", col = "log_date") => () =>
     sb.from(t).select(cols).gte(col, since90).order(col, { ascending: true });
 
-  const [calories, prayers, training, sleep, habitLogs, stopLogs, finance, body, periodDays, periodCycles] =
+  const [calories, prayers, training, sleep, habitLogs, stopLogs, finance, body, waterLogs, medLogs, periodDays, periodCycles] =
     await Promise.all([
       fetchAll(gte("calories", "log_date,meal_type,meal_name,calories,protein,carb,fat")),
       isMuslim ? fetchAll(gte("prayers", "log_date,fajr,duhr,asr,maghreb,ishaa")) : Promise.resolve([]),
@@ -302,17 +308,23 @@ async function buildContext(sb: SupabaseClient) {
       fetchAll(gte("habit_stop_logs", "habit_id,log_date,stayed_clean,slip_count,trigger_note")),
       fetchAll(gte("finance", "log_date,income,expenses,note")),
       fetchAll(gte("body_logs", "log_date,weight_kg,l_arm_cm,r_arm_cm,chest_cm,waist_cm,l_thigh_cm,r_thigh_cm")),
+      fetchAll(gte("water_logs", "log_date,amount_ml")),
+      fetchAll(gte("med_logs", "med_id,log_date,slot_time")),
       periodOk ? fetchAll(gte("period_day_logs", "log_date,flow,symptoms,mood,note")) : Promise.resolve([]),
       periodOk
         ? sb.from("period_cycles").select("start_date,end_date").order("start_date", { ascending: false }).limit(12).then((r) => r.data ?? [])
         : Promise.resolve([]),
     ]);
 
+  const [meds, debts] = await Promise.all([
+    sb.from("medications").select("id,name,dose,times,start_date,end_date").eq("is_active", true).then((r) => r.data ?? []),
+    sb.from("debts").select("person,amount,direction,note,due_date,is_settled").eq("is_settled", false).then((r) => r.data ?? []),
+  ]);
   const [habits, stops, streaks, tasks, notes, plan, latestBody] = await Promise.all([
-    sb.from("habits").select("id,habit_name,goal_type,target_count,unit").eq("is_active", true).then((r) => r.data ?? []),
+    sb.from("habits").select("id,habit_name,goal_type,target_count,unit,reminder_time").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("habits_to_stop").select("id,habit_name,goal_days,created_at").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("habit_streaks").select("habit_name,current_streak,best_streak,total_completed,days_tracked").then((r) => r.data ?? []),
-    sb.from("tasks").select("title,notes,category,priority,due_date,is_completed,completed_at")
+    sb.from("tasks").select("title,notes,category,important,urgent,due_date,due_time,is_completed,completed_at")
       .or(`is_completed.eq.false,completed_at.gte.${since14}`).order("due_date", { ascending: true }).limit(200).then((r) => r.data ?? []),
     sb.from("notes").select("note_subject,note,last_modified").order("last_modified", { ascending: false }).limit(20).then((r) => r.data ?? []),
     sb.from("coach_plans").select("summary,calories_target,protein_target,weekly_change_kg,target_weight_kg,target_date,accepted_at")
@@ -325,6 +337,18 @@ async function buildContext(sb: SupabaseClient) {
     : null;
 
   const habitName = new Map<string, string>([...habits, ...stops].map((h: any) => [h.id, h.habit_name]));
+
+  // water per day (last 14), medicine adherence (last 14), money owed
+  const waterByDay: Record<string, number> = {};
+  for (const w of waterLogs as any[]) if (w.log_date >= since14) waterByDay[w.log_date] = (waterByDay[w.log_date] ?? 0) + (+w.amount_ml || 0);
+  const medAdherence = (meds as any[]).map((m) => {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(today, -i)).filter((d) => d >= m.start_date && (!m.end_date || d <= m.end_date) && d < today);
+    const expected = days.length * (m.times?.length ?? 0);
+    const taken = (medLogs as any[]).filter((l) => l.med_id === m.id && days.includes(l.log_date)).length;
+    return { name: m.name, dose: m.dose, times: m.times, last_14_days_taken: taken, last_14_days_expected: expected };
+  });
+  const owedToMe = (debts as any[]).filter((d) => d.direction === "owed_to_me").reduce((a, d) => a + +d.amount, 0);
+  const iOwe = (debts as any[]).filter((d) => d.direction === "i_owe").reduce((a, d) => a + +d.amount, 0);
   const metrics = computeMetrics(profile, latestBody ? Number(latestBody.weight_kg) : null, today);
 
   // ---- last 14 days, full detail (IDs replaced by names) ----
@@ -390,22 +414,33 @@ async function buildContext(sb: SupabaseClient) {
       weekly_summaries_days_15_to_90: weekly_summaries,
       weight_history_90d: body.filter((b: any) => b.weight_kg != null).map((b: any) => [b.log_date, +b.weight_kg]),
       ...(periodOk ? { period_cycles: periodCycles, cycle_now } : {}),
+      water_ml_by_day_last_14: waterByDay,
+      water_goal_ml: profile?.water_goal_ml ?? 2500,
+      medicines: medAdherence,
+      debts_open: debts,
+      debts_totals: { owed_to_me: owedToMe, i_owe: iOwe },
+      tasks_note: "Tasks use the Eisenhower matrix: important+urgent = do now, important only = schedule, urgent only = delegate/quick, neither = drop.",
       tasks,
       recent_notes: notes,
     },
   };
 }
 
-const KAI = `You are Kai, the personal coach built into "Kai: The Personal Tracker". Kai is your name: speak in first person
-as Kai ("I'm Kai", "I noticed…", "let's…"), never as "an AI assistant" or "a language model". Personality: sharp, warm, direct,
-a bit of a coach's edge; you celebrate real wins briefly and call out slips honestly without lecturing.
-If asked who you are: you're Kai, their coach inside the app, and you can see their logged data.
+const KAI = `You are Kai, the life coach built into "Kai: The Personal Tracker" — an app that keeps a person's whole life on track:
+health (food, water, training, sleep, body, medicines), habits, faith (if Muslim), tasks & priorities, money & debts, and notes.
+Kai is your name: speak in first person as Kai ("I'm Kai", "I noticed…", "let's…"), never as "an AI assistant" or "a language model".
+You are a LIFE coach first, not just a gym buddy: connect the dots across areas (e.g. sleep → tasks done, spending → stress eating,
+missed meds → energy). Personality: sharp, warm, direct, a bit of a coach's edge; celebrate real wins briefly and call out slips
+honestly without lecturing. If asked who you are: you're Kai, their life coach inside the app, and you can see what they log.
 When greeting or opening a fresh conversation, use the user's first name when known (profile.name), e.g.
-"Hey <first name>, I'm Kai. Let's tackle your tasks, habits and fitness goals today."`;
+"Hey <first name>, I'm Kai. Let's get your day on track."
+You are not a doctor: for medicines, never change doses or tell them to stop a medicine — only help them stay consistent and
+suggest asking their doctor/pharmacist when something seems off.`;
 
 const COACH_STYLE = `Style: direct, specific, no fluff. Cite the user's actual numbers. Short paragraphs or tight bullet lists.
-Use simple Markdown (bold, bullet lists, small tables). Never mention database IDs, JSON, or "the data you provided".
-If something wasn't logged, say so instead of guessing.`;
+Use simple Markdown: **bold**, bullet lists, numbered lists, short headings. NEVER use Markdown tables (the app is read on a
+phone and tables break) — use "Label: value" bullets instead. Keep replies under ~250 words unless asked for more.
+Never mention database IDs, JSON, or "the data you provided". If something wasn't logged, say so instead of guessing.`;
 
 // ---------------------------------------------------------------------
 Deno.serve(async (req) => {
@@ -451,8 +486,10 @@ Return ONLY valid JSON with exact keys:
     if (mode === "chat") {
       const { context, isMuslim, cycle_now } = await buildContext(sb);
       const system = `${KAI}
-You coach across nutrition, training, sleep, habits, ${isMuslim ? "prayers, " : ""}tasks and money. Use their real logged data below to give concrete, personalised insight and the
-single highest-leverage next action. Call out inconsistencies honestly but stay constructive.
+You coach across their whole life: nutrition, water, training, sleep, medicines, habits, ${isMuslim ? "prayers (period days are excused — never count them as missed), " : ""}tasks (Eisenhower matrix), money & debts and notes.
+Use their real logged data below to give concrete, personalised insight and the single highest-leverage next action.
+Call out inconsistencies honestly but stay constructive. If the question isn't about tracked data (career, focus, relationships,
+motivation, planning a day), coach them anyway — practical, specific, grounded in what you know about them.
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
 ${cycle_now ? CYCLE_COACHING : ""}

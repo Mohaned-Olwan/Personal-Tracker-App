@@ -18,6 +18,10 @@ self.addEventListener('push', (event) => {
       icon: BASE + '/icons/icon-192.png',
       badge: BASE + '/icons/icon-192.png',
       data: { url: BASE + (data.url || '/') },
+      // alarms (medicines, timed habits) stay on screen and vibrate hard until dismissed
+      requireInteraction: !!data.alarm,
+      vibrate: data.alarm ? [400, 200, 400, 200, 400] : [200, 100, 200],
+      renotify: !!data.alarm,
     }),
   );
 });

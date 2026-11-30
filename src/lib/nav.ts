@@ -4,12 +4,20 @@ import type { Profile } from './types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
+/** Modules the user can switch off in Settings → Tabs. Hiding one hides its tab, home card, insights and notifications. */
+export type ModuleKey =
+  | 'coach' | 'insights' | 'notifications'
+  | 'nutrition' | 'water' | 'habits' | 'prayers' | 'meds' | 'training' | 'body' | 'period'
+  | 'tasks' | 'finance' | 'notes';
+
 export type NavItem = {
   path: string; // route path inside (app)
   title: string;
   icon: IconName;
-  /** Return false to hide this screen for the current user. */
-  show?: (p: Profile | null) => boolean;
+  /** Present on modules the user may hide. */
+  key?: ModuleKey;
+  /** Return false when this module never applies to the user (e.g. Cycle for men). */
+  applies?: (p: Profile | null) => boolean;
 };
 
 export type NavSection = { label: string; items: NavItem[] };
@@ -18,36 +26,53 @@ export const NAV: NavSection[] = [
   {
     label: 'Overview',
     items: [
-      { path: '/', title: 'Today', icon: 'pulse' },
-      { path: '/coach', title: 'Kai', icon: 'sparkles' },
-      { path: '/reminders', title: 'Reminders', icon: 'notifications' },
+      { path: '/', title: 'Today', icon: 'home' },
+      { path: '/coach', title: 'Kai', icon: 'sparkles', key: 'coach' },
+      { path: '/insights', title: 'Insights', icon: 'analytics', key: 'insights' },
+      { path: '/notifications', title: 'Notifications', icon: 'notifications', key: 'notifications' },
     ],
   },
   {
-    label: 'Track',
+    label: 'Body & mind',
     items: [
-      { path: '/nutrition', title: 'Food', icon: 'nutrition' },
-      { path: '/habits', title: 'Habits', icon: 'flame' },
-      { path: '/prayers', title: 'Prayers', icon: 'moon', show: (p) => p?.religion === 'muslim' },
-      { path: '/training', title: 'Training & Sleep', icon: 'barbell' },
-      { path: '/body', title: 'Weight & Body', icon: 'body' },
-      { path: '/period', title: 'Cycle', icon: 'water', show: (p) => p?.gender === 'female' },
+      { path: '/nutrition', title: 'Food', icon: 'restaurant', key: 'nutrition' },
+      { path: '/water', title: 'Water', icon: 'water', key: 'water' },
+      { path: '/habits', title: 'Habits', icon: 'flame', key: 'habits' },
+      { path: '/prayers', title: 'Prayers', icon: 'moon', key: 'prayers', applies: (p) => p?.religion === 'muslim' },
+      { path: '/meds', title: 'Medicines', icon: 'medkit', key: 'meds' },
+      { path: '/training', title: 'Training & Sleep', icon: 'barbell', key: 'training' },
+      { path: '/body', title: 'Weight & Body', icon: 'body', key: 'body' },
+      { path: '/period', title: 'Cycle', icon: 'flower', key: 'period', applies: (p) => p?.gender === 'female' },
     ],
   },
   {
-    label: 'Plan',
+    label: 'Life & work',
     items: [
-      { path: '/tasks', title: 'Tasks', icon: 'checkbox' },
-      { path: '/finance', title: 'Finance', icon: 'wallet' },
-      { path: '/notes', title: 'Notes', icon: 'document-text' },
+      { path: '/tasks', title: 'Tasks', icon: 'checkbox', key: 'tasks' },
+      { path: '/finance', title: 'Money', icon: 'wallet', key: 'finance' },
+      { path: '/notes', title: 'Notes', icon: 'document-text', key: 'notes' },
     ],
   },
 ];
 
 export const SETTINGS_ITEM: NavItem = { path: '/settings', title: 'Settings', icon: 'settings' };
 
+/** True when a module applies to this user and they haven't switched it off. */
+export function moduleOn(p: Profile | null, key: ModuleKey): boolean {
+  const item = NAV.flatMap((s) => s.items).find((i) => i.key === key);
+  if (item?.applies && !item.applies(p)) return false;
+  return !(p?.hidden_tabs ?? []).includes(key);
+}
+
+/** Modules this user could switch on/off (excludes ones that never apply). */
+export function toggleableModules(p: Profile | null): NavItem[] {
+  return NAV.flatMap((s) => s.items).filter((i) => i.key && (!i.applies || i.applies(p)));
+}
+
 export function visibleNav(p: Profile | null): NavSection[] {
-  return NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.show || i.show(p)) })).filter((s) => s.items.length);
+  return NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.key || moduleOn(p, i.key)) })).filter(
+    (s) => s.items.length,
+  );
 }
 
 export function titleFor(pathname: string): string {

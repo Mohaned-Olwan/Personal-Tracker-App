@@ -8,12 +8,18 @@ export const prayersDone = (r?: Partial<PrayerRow> | null) =>
  * Consecutive days with all 5 prayers. Today counts if already complete;
  * an incomplete today doesn't break the streak (the day isn't over).
  */
-export function prayerStreak(rows: PrayerRow[]): number {
+export function prayerStreak(rows: PrayerRow[], excused: Set<string> = new Set()): number {
   const full = new Set(rows.filter((r) => prayersDone(r) === 5).map((r) => r.log_date));
   let d = today();
   if (!full.has(d)) d = addDays(d, -1);
   let n = 0;
-  while (full.has(d)) {
+  // Period days are excused: they neither count nor break the streak.
+  for (let guard = 0; guard < 400; guard++) {
+    if (excused.has(d)) {
+      d = addDays(d, -1);
+      continue;
+    }
+    if (!full.has(d)) break;
     n++;
     d = addDays(d, -1);
   }

@@ -10,12 +10,12 @@ WebBrowser.maybeCompleteAuthSession();
 
 export const NATIVE_REDIRECT = 'personaltracker://login-callback';
 
-// loading -> signedOut -> needsProfile (onboarding) -> needsGoals (AI coach sets targets) -> ready
-type Status = 'loading' | 'signedOut' | 'needsProfile' | 'needsGoals' | 'ready';
+// loading -> signedOut -> needsProfile (onboarding) -> ready
+// Goals are optional at first: Food stays locked until they're set (by Kai or by hand).
+type Status = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
 
 function statusFor(p: Profile | null): Status {
   if (!isProfileComplete(p)) return 'needsProfile';
-  if (!p!.plan_updated_at) return 'needsGoals';
   return 'ready';
 }
 

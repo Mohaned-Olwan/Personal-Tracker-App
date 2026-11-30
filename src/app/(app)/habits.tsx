@@ -1,10 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { toast } from '@/components/motion';
+import { fmt12, TimeField } from '@/components/pickers';
 import { Ring } from '@/components/Ring';
 import {
   Btn,
   Card,
+  Check,
+  Chip,
   confirmAsync,
   Divider,
   Empty,
@@ -21,10 +25,12 @@ import {
   type IconName,
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { useKeyboardHeight } from '@/lib/keyboard';
+import { rescheduleSoon } from '@/lib/reminders';
 import { addDays, fromYMD, lastNDays, prettyDate, today, weekday } from '@/lib/date';
 import { cleanStreak } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
-import { HABIT_COLORS, tint, useTheme } from '@/lib/theme';
+import { HABIT_COLORS, solid, tint, useTheme } from '@/lib/theme';
 import type { Habit, HabitLog, HabitStopLog, HabitStreak, HabitToStop } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
@@ -43,7 +49,7 @@ const isDone = (h: Habit, l?: HabitLog) =>
 
 export default function Habits() {
   const c = useTheme();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const uid = session!.user.id;
   const t = today();
   const [date, setDate] = useState(t);
@@ -92,6 +98,8 @@ export default function Habits() {
     const { id: _id, ...row } = next;
     const { error } = await supabase.from('habit_logs').upsert({ ...row, user_id: uid }, { onConflict: 'habit_id,log_date' });
     if (error) return notify('Save failed', error.message);
+    if (next.completed && !cur?.completed) toast(`${h.habit_name} done 🔥`, { icon: 'flame' });
+    else if (patch.note !== undefined) toast('Note saved', { icon: 'document-text' });
     // refresh streak numbers from the view
     supabase.from('habit_streaks').select('*').then(({ data }) => data && setStreaks(data as HabitStreak[]));
   };
@@ -111,6 +119,7 @@ export default function Habits() {
     const { id: _id, ...row } = next;
     const { error } = await supabase.from('habit_stop_logs').upsert({ ...row, user_id: uid }, { onConflict: 'habit_id,log_date' });
     if (error) notify('Save failed', error.message);
+    else toast(next.stayed_clean ? 'Clean day logged 💪' : 'Slip logged. Reset and go again.', { icon: next.stayed_clean ? 'shield-checkmark' : 'refresh' });
   };
 
   return (
@@ -254,8 +263,8 @@ export default function Habits() {
         );
       })}
 
-      <HabitEditor habit={editing} uid={uid} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />
-      <StopEditor habit={editingStop} uid={uid} onClose={() => setEditingStop(null)} onSaved={() => { setEditingStop(null); reload(); }} />
+      <HabitEditor habit={editing} uid={uid} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast('Habit saved', { icon: 'flame' }); rescheduleSoon(profile); reload(); }} />
+      <StopEditor habit={editingStop} uid={uid} onClose={() => setEditingStop(null)} onSaved={() => { setEditingStop(null); toast('Saved'); reload(); }} />
       <CountModal
         habit={countFor}
         current={countFor ? Number(logOf(countFor.id, date)?.count ?? 0) : 0}
@@ -330,10 +339,11 @@ function TriggerNote({ initial, onSave }: { initial: string; onSave: (s: string)
 /* ---------- bottom sheet wrapper ---------- */
 function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const c = useTheme();
+  const kb = useKeyboardHeight();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%', width: '100%', maxWidth: 760, alignSelf: 'center', borderWidth: 1, borderColor: c.border }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
+        <View style={{ backgroundColor: solid(c), borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '92%', width: '100%', maxWidth: 760, alignSelf: 'center', borderWidth: 1, borderColor: c.border }}>
           <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }} keyboardShouldPersistTaps="handled">
             <Row style={{ justifyContent: 'space-between' }}>
               <H2>{title}</H2>
@@ -372,16 +382,29 @@ function IconColorPicker({ icons, icon, setIcon, color, setColor }: { icons: Ico
   );
 }
 
+const minus = (hhmm: string, m: number) => {
+  const [h, mm] = hhmm.split(':').map(Number);
+  const t = (((h * 60 + mm - m) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
 function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> | null; uid: string; onClose: () => void; onSaved: () => void }) {
+  const c = useTheme();
   const [name, setName] = useState('');
   const [color, setColor] = useState(HABIT_COLORS[0]);
   const [icon, setIcon] = useState('checkmark');
   const [type, setType] = useState<'check' | 'count'>('check');
   const [target, setTarget] = useState('');
   const [unit, setUnit] = useState('');
+  const [timed, setTimed] = useState(false);
+  const [time, setTime] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   React.useEffect(() => {
     if (!habit) return;
+    setTimed(!!habit.reminder_time);
+    setTime(habit.reminder_time ? habit.reminder_time.slice(0, 5) : null);
+    setOffset(habit.reminder_offset_min ?? 0);
     setName(habit.habit_name ?? '');
     setColor(habit.color ?? HABIT_COLORS[0]);
     setIcon(habit.icon ?? 'checkmark');
@@ -393,8 +416,13 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
   const save = async () => {
     if (!name.trim()) return notify('Name is required');
     if (type === 'count' && !num(target)) return notify('Set a daily target number');
+    if (timed && !time) return notify('Pick the time for the daily alarm');
     setBusy(true);
-    const row = { habit_name: name.trim(), color, icon, goal_type: type, target_count: type === 'count' ? num(target) : null, unit: type === 'count' ? unit.trim() || null : null };
+    const row = {
+      habit_name: name.trim(), color, icon, goal_type: type,
+      target_count: type === 'count' ? num(target) : null, unit: type === 'count' ? unit.trim() || null : null,
+      reminder_time: timed ? time : null, reminder_offset_min: timed ? offset : 0,
+    };
     const res = habit?.id ? await supabase.from('habits').update(row).eq('id', habit.id) : await supabase.from('habits').insert({ ...row, user_id: uid, is_active: true });
     setBusy(false);
     if (res.error) return notify('Save failed', res.error.message);
@@ -418,6 +446,28 @@ function HabitEditor({ habit, uid, onClose, onSaved }: { habit: Partial<Habit> |
           <Field containerStyle={{ flex: 1 }} label="Daily target" value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="10000" />
           <Field containerStyle={{ flex: 1 }} label="Unit" value={unit} onChangeText={setUnit} placeholder="steps" />
         </Row>
+      ) : null}
+      <Label>Timed habit</Label>
+      <Pressable onPress={() => setTimed(!timed)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Check checked={timed} onPress={() => setTimed(!timed)} color={color} />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: c.text, fontWeight: '700' }}>Ring an alarm every day</Text>
+          <Muted>For habits with a set time, like gym at 6 PM or reading at 10 PM.</Muted>
+        </View>
+      </Pressable>
+      {timed ? (
+        <View style={{ gap: 10 }}>
+          <TimeField label="Daily time" value={time} onChange={setTime} defaultValue="18:00" />
+          <Label>Heads-up before</Label>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {[0, 5, 10, 15, 30, 60].map((m) => (
+              <Chip key={m} label={m ? `${m} min before` : 'No heads-up'} active={offset === m} onPress={() => setOffset(m)} />
+            ))}
+          </Row>
+          <Muted>
+            {time ? `Alarm at ${fmt12(time)}${offset ? `, plus a heads-up at ${fmt12(minus(time, offset))}` : ''}. Turn on notifications in the Notifications tab.` : ''}
+          </Muted>
+        </View>
       ) : null}
       <IconColorPicker icons={HABIT_ICONS} icon={icon} setIcon={setIcon} color={color} setColor={setColor} />
       <Btn title="Save" onPress={save} loading={busy} />

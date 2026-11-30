@@ -182,3 +182,29 @@ export const PHASE_GUIDE: Record<Phase, { when: string; food: string[]; training
     headsUp: 'The scale can jump 0.5–2 kg from water. Compare weight to the same phase last cycle, not to last week.',
   },
 };
+
+/** Friendly words for where she is — no robotic "0 days remaining". */
+export function cycleHeadline(info: CycleInfo, prettyDate: (d: string) => string): { big: string; line: string } {
+  if (info.ongoing) {
+    const d = info.cycleDay ?? 1;
+    return { big: `Period · day ${d}`, line: d <= 2 ? 'Go easy on yourself today 🌸' : 'Hang in there, almost through it 🌸' };
+  }
+  if (info.lateBy > 0) {
+    const n = info.lateBy;
+    return {
+      big: `Your period is ${n} day${n === 1 ? '' : 's'} late`,
+      line:
+        n <= 5
+          ? 'Totally normal. Stress, sleep, travel and diet can shift it a few days.'
+          : n <= 10
+            ? "Still within the normal range. Tap 'Period started' when it comes."
+            : 'If this is unusual for you, a test or a quick doctor check is a good idea.',
+    };
+  }
+  const n = info.daysUntilNext;
+  if (n == null) return { big: 'No data yet', line: 'Log the first day of your last period to start predictions.' };
+  if (n === 0) return { big: 'Your period should come today', line: 'Keep pads or a cup handy, and tap below when it starts.' };
+  if (n === 1) return { big: 'Your period is due tomorrow', line: `Expected ${prettyDate(info.nextStart!)}. Pack what you need 👜` };
+  if (n <= 3) return { big: `Period in ${n} days`, line: 'PMS may show up: cravings, bloating, mood dips. Be kind to yourself.' };
+  return { big: `${n} days to go`, line: `Next period expected ${prettyDate(info.nextStart!)}` };
+}

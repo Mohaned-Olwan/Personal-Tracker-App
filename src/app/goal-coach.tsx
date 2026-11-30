@@ -13,12 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChatBubble } from '@/components/ChatBubble';
-import { Btn, Chip, confirmAsync, Muted, notify, Row } from '@/components/ui';
+import { toast } from '@/components/motion';
+import { useKeyboardHeight } from '@/lib/keyboard';
+import { Btn, Chip, Muted, notify, Row } from '@/components/ui';
 import { goalSetup, type ChatMessage, type GoalMetrics } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
 import { prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/lib/theme';
+import { useTheme, screenBg } from '@/lib/theme';
 import { GOAL_LABELS, type CoachPlan } from '@/lib/types';
 
 const QUICK = ['Sounds good, set it', 'I want to lean bulk', 'Recomp instead', 'Make it more aggressive', 'I train 4 days a week', 'I work night shifts'];
@@ -30,8 +32,9 @@ const QUICK = ['Sounds good, set it', 'I want to lean bulk', 'Recomp instead', '
  */
 export default function GoalCoach() {
   const c = useTheme();
-  const { status, session, updateProfile } = useAuth();
-  const firstRun = status === 'needsGoals';
+  const { session, profile, updateProfile } = useAuth();
+  const firstRun = !profile?.plan_updated_at;
+  const kb = useKeyboardHeight();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [metrics, setMetrics] = useState<GoalMetrics | null>(null);
   const [plan, setPlan] = useState<CoachPlan | null>(null);
@@ -118,8 +121,10 @@ export default function GoalCoach() {
         plan_summary: plan.summary,
         plan_updated_at: now,
       });
-      if (!firstRun) router.back();
-      // first run: status flips to "ready" and the app opens automatically
+      toast('Plan saved — targets updated', { icon: 'trophy' });
+      // Bug fix: this screen stays allowed after saving, so nothing used to move. Always leave explicitly.
+      if (router.canGoBack()) router.back();
+      else router.replace('/nutrition' as never);
     } catch (e: any) {
       notify('Could not save plan', e?.message ?? String(e));
     } finally {
@@ -127,29 +132,20 @@ export default function GoalCoach() {
     }
   };
 
-  const skip = async () => {
-    if (!(await confirmAsync('Skip the coach?', 'You keep default targets (2000 kcal / 150 g). You can run the coach later from Settings.', 'Skip'))) return;
-    await updateProfile({ plan_updated_at: new Date().toISOString(), targets_source: 'manual' });
-  };
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/' as never));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: screenBg(c) }}>
+      <KeyboardAvoidingView style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? 0 : kb }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* header */}
         <Row style={{ paddingHorizontal: 16, paddingVertical: 10, justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            {firstRun ? <Muted>Step 2 of 2 · Your plan</Muted> : null}
+            {firstRun ? <Muted>Unlocks Food tracking</Muted> : null}
             <Text style={{ color: c.text, fontSize: 22, fontWeight: '800' }}>Kai · Goal setup</Text>
           </View>
-          {firstRun ? (
-            <Pressable onPress={skip} hitSlop={10}>
-              <Text style={{ color: c.muted, fontWeight: '700' }}>Skip for now</Text>
-            </Pressable>
-          ) : (
-            <Pressable onPress={() => router.back()} hitSlop={10}>
-              <Ionicons name="close" size={26} color={c.text} />
-            </Pressable>
-          )}
+          <Pressable onPress={close} hitSlop={10}>
+            <Ionicons name="close" size={26} color={c.text} />
+          </Pressable>
         </Row>
 
         {/* metrics strip */}

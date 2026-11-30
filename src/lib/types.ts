@@ -46,7 +46,19 @@ export type Profile = {
   wake_time: string;
   latitude: number | null;
   longitude: number | null;
+  // v3
+  hidden_tabs: string[];
+  intro_seen: boolean;
+  water_goal_ml: number;
+  water_interval_min: number;
+  notif_water: boolean;
+  notif_tasks: boolean;
+  notif_habits: boolean;
+  notif_meds: boolean;
 };
+
+/** Targets count as "set" once Kai or the user has saved a plan. */
+export const hasGoals = (p: Profile | null) => !!p?.plan_updated_at;
 
 /** A profile is "complete" once the v2 onboarding fields exist. */
 export const isProfileComplete = (p: Profile | null) =>
@@ -101,7 +113,7 @@ export type CoachPlan = {
   tdee: number | null;
 };
 
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2' | 'snack_3' | 'pre_workout' | 'post_workout';
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack_1' | 'snack_2' | 'snack_3' | 'pre_workout' | 'post_workout' | 'supplements';
 
 /** Display order on the Food screen. */
 export const MEAL_TYPES: { value: MealType; label: string; icon: string }[] = [
@@ -113,6 +125,7 @@ export const MEAL_TYPES: { value: MealType; label: string; icon: string }[] = [
   { value: 'post_workout', label: 'Post-workout', icon: 'barbell-outline' },
   { value: 'dinner', label: 'Dinner', icon: 'moon-outline' },
   { value: 'snack_3', label: 'Snack 3', icon: 'ice-cream-outline' },
+  { value: 'supplements', label: 'Supplements', icon: 'medical-outline' },
 ];
 
 /** Sensible default by clock time (user can change it). */
@@ -174,6 +187,8 @@ export type Habit = {
   target_count: number | null;
   unit: string | null;
   sort_order: number;
+  reminder_time: string | null; // 'HH:MM:SS' from Postgres
+  reminder_offset_min: number;
 };
 export type HabitLog = {
   id?: string;
@@ -218,6 +233,9 @@ export type Task = {
   category: string | null;
   priority: Priority;
   due_date: string | null;
+  due_time: string | null;
+  important: boolean;
+  urgent: boolean;
   is_completed: boolean;
   completed_at: string | null;
   created_at: string;
@@ -239,3 +257,33 @@ export type Note = {
   date_created: string;
   last_modified: string;
 };
+
+export type WaterLog = { id: string; log_date: string; amount_ml: number; created_at: string };
+
+export type Medication = {
+  id: string;
+  name: string;
+  dose: string | null;
+  times: string[]; // 'HH:MM'
+  color: string;
+  notes: string | null;
+  is_active: boolean;
+  start_date: string;
+  end_date: string | null;
+};
+export type MedLog = { id: string; med_id: string; log_date: string; slot_time: string; taken_at: string };
+
+export type Debt = {
+  id: string;
+  person: string;
+  amount: number;
+  direction: 'i_owe' | 'owed_to_me';
+  note: string | null;
+  due_date: string | null;
+  is_settled: boolean;
+  settled_at: string | null;
+  created_at: string;
+};
+
+/** "HH:MM:SS" | "HH:MM" → "HH:MM" */
+export const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : null);

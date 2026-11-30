@@ -1,6 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Donut } from '@/components/charts';
+import { CountUp, FadeIn, toast } from '@/components/motion';
+import { useKeyboardHeight } from '@/lib/keyboard';
 import {
   Btn,
   Card,
@@ -21,11 +25,11 @@ import {
 } from '@/components/ui';
 import { estimateMacros } from '@/lib/ai';
 import { useAuth } from '@/lib/auth';
-import { today } from '@/lib/date';
+import { addDays, lastNDays, today } from '@/lib/date';
 import { sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/lib/theme';
-import { guessMealType, MEAL_TYPES, type Meal, type MealType } from '@/lib/types';
+import { solid, useTheme } from '@/lib/theme';
+import { guessMealType, hasGoals, MEAL_TYPES, type Meal, type MealType } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
 type Draft = { meal_type: MealType; meal_name: string; calories: string; protein: string; carb: string; fat: string };
@@ -36,6 +40,8 @@ export default function Nutrition() {
   const { profile, session } = useAuth();
   const [date, setDate] = useState(today());
   const [meals, setMeals] = useState<Meal[]>([]);
+  const [history, setHistory] = useState<Meal[]>([]);
+  const [quickKcal, setQuickKcal] = useState('');
   const [draft, setDraft] = useState<Draft>(blank);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aiFlag, setAiFlag] = useState(false);
@@ -43,9 +49,68 @@ export default function Nutrition() {
   const [aiOpen, setAiOpen] = useState(false);
 
   const { refreshing, reload } = useLoader(async () => {
-    const res = await supabase.from('calories').select('*').eq('log_date', date).order('created_at');
+    const [res, hist] = await Promise.all([
+      supabase.from('calories').select('*').eq('log_date', date).order('created_at'),
+      supabase.from('calories').select('*').gte('log_date', lastNDays(45)[0]).order('created_at', { ascending: false }).limit(400),
+    ]);
     setMeals(must(res));
+    setHistory(must(hist));
   }, [date]);
+
+  // MyFitnessPal-style helpers -------------------------------------------
+  // Recent foods: most-logged meals of the last 45 days (one tap to add again).
+  const recent = (() => {
+    const map = new Map<string, { m: Meal; n: number }>();
+    for (const m of history) {
+      const k = m.meal_name.trim().toLowerCase();
+      if (m.meal_name.startsWith('Quick add')) continue;
+      const cur = map.get(k);
+      if (cur) cur.n++;
+      else map.set(k, { m, n: 1 });
+    }
+    return [...map.values()].sort((a, b) => b.n - a.n).slice(0, 10).map((x) => x.m);
+  })();
+  const yesterday = history.filter((m) => m.log_date === addDays(date, -1));
+  // Logging streak: consecutive days with at least one entry, ending today (or yesterday if today is empty).
+  const streak = (() => {
+    const days = new Set(history.map((m) => m.log_date));
+    let d = today();
+    if (!days.has(d)) d = addDays(d, -1);
+    let n = 0;
+    while (days.has(d)) {
+      n++;
+      d = addDays(d, -1);
+    }
+    return n;
+  })();
+
+  const insertMeals = async (rows: Partial<Meal>[], msg: string) => {
+    const { error } = await supabase.from('calories').insert(
+      rows.map((m) => ({
+        user_id: session!.user.id,
+        log_date: date,
+        meal_type: m.meal_type ?? draft.meal_type,
+        meal_name: m.meal_name,
+        calories: m.calories ?? 0,
+        protein: m.protein ?? 0,
+        carb: m.carb ?? 0,
+        fat: m.fat ?? 0,
+        ai_estimated: m.ai_estimated ?? false,
+      })),
+    );
+    if (error) return notify('Save failed', error.message);
+    toast(msg, { icon: 'restaurant' });
+    reload();
+  };
+  const addAgain = (m: Meal) => insertMeals([{ ...m, meal_type: draft.meal_type }], `${m.meal_name} added`);
+  const copyYesterday = () =>
+    yesterday.length ? insertMeals(yesterday, `Copied ${yesterday.length} item${yesterday.length > 1 ? 's' : ''} from yesterday`) : notify('Nothing logged yesterday');
+  const quickAdd = async () => {
+    const k = num(quickKcal);
+    if (!k) return;
+    await insertMeals([{ meal_name: `Quick add · ${Math.round(k)} kcal`, calories: k }], `+${Math.round(k)} kcal`);
+    setQuickKcal('');
+  };
 
   const calT = profile?.calories_target ?? 2000;
   const proT = profile?.protein_target ?? 150;
@@ -81,7 +146,8 @@ export default function Nutrition() {
       : await supabase.from('calories').insert({ ...row, user_id: session!.user.id, ai_estimated: aiFlag });
     setSaving(false);
     if (res.error) return notify('Save failed', res.error.message);
-    setDraft(blank());
+    toast(editingId ? 'Meal updated' : `${row.meal_name} logged`, { icon: 'restaurant' });
+    setDraft((d) => ({ ...blank(), meal_type: d.meal_type }));
     setEditingId(null);
     setAiFlag(false);
     reload();
@@ -105,21 +171,84 @@ export default function Nutrition() {
     const { error } = await supabase.from('calories').delete().eq('id', m.id);
     if (error) return notify('Delete failed', error.message);
     setMeals((ms) => ms.filter((x) => x.id !== m.id));
+    toast('Deleted', { icon: 'trash' });
   };
 
+  if (!hasGoals(profile)) return <LockedFood />;
+
+  const remaining = calT - tot.cal;
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
       <DateStepper date={date} onChange={setDate} />
 
       <Card>
+        {/* MFP formula: Goal − Food = Remaining */}
+        <Row gap={16}>
+          <Donut
+            size={112}
+            parts={[
+              { value: tot.p * 4, color: c.info },
+              { value: tot.c * 4, color: c.accent },
+              { value: tot.f * 9, color: c.warn },
+            ]}
+          >
+            <CountUp value={Math.abs(Math.round(remaining))} style={{ color: remaining < 0 ? c.danger : c.text, fontSize: 22, fontWeight: '900' }} />
+            <Text style={{ color: c.muted, fontSize: 10, fontWeight: '700' }}>{remaining < 0 ? 'OVER' : 'LEFT'}</Text>
+          </Donut>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Muted>Goal {calT} − Food {Math.round(tot.cal)} = {Math.round(remaining)}</Muted>
+            <Macro label="Protein" g={tot.p} target={proT} color={c.info} />
+            <Macro label="Carbs" g={tot.c} color={c.accent} />
+            <Macro label="Fat" g={tot.f} color={c.warn} />
+          </View>
+        </Row>
         <Progress label="Calories" value={tot.cal} max={calT} />
         <Progress label="Protein" value={tot.p} max={proT} unit="g" color={c.info} />
-        <Muted>
-          Carbs {Math.round(tot.c)}g · Fat {Math.round(tot.f)}g
-        </Muted>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Muted>🔥 Logging streak: {streak} day{streak === 1 ? '' : 's'}</Muted>
+          <Pressable onPress={() => router.push('/goal-coach' as never)}>
+            <Text style={{ color: c.accent, fontWeight: '700', fontSize: 13 }}>Adjust goals</Text>
+          </Pressable>
+        </Row>
       </Card>
 
-      <Btn title="Estimate with AI" icon="sparkles" onPress={() => setAiOpen(true)} />
+      <Row gap={10}>
+        <Btn title="AI estimate" icon="sparkles" onPress={() => setAiOpen(true)} style={{ flex: 1 }} />
+        <Btn title="Copy yesterday" icon="copy-outline" variant="secondary" onPress={copyYesterday} />
+      </Row>
+
+      {recent.length ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Recent foods</H2>
+            <Muted>adds to {MEAL_TYPES.find((t) => t.value === draft.meal_type)?.label}</Muted>
+          </Row>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {MEAL_TYPES.map((t) => (
+              <Chip key={t.value} label={t.label} active={draft.meal_type === t.value} onPress={() => set('meal_type')(t.value)} />
+            ))}
+          </Row>
+          {recent.map((m) => (
+            <Pressable key={m.id} onPress={() => addAgain(m)} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Row gap={10} style={{ paddingVertical: 4 }}>
+                <Ionicons name="add-circle" size={22} color={c.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: c.text, fontWeight: '700' }} numberOfLines={1}>{m.meal_name}</Text>
+                  <Muted>{Math.round(m.calories)} kcal · P {Math.round(m.protein)} · C {Math.round(m.carb)} · F {Math.round(m.fat)}</Muted>
+                </View>
+              </Row>
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
+
+      <Card>
+        <H2>Quick add calories</H2>
+        <Row gap={10}>
+          <Field containerStyle={{ flex: 1 }} value={quickKcal} onChangeText={setQuickKcal} keyboardType="decimal-pad" placeholder="e.g. 250" returnKeyType="done" onSubmitEditing={quickAdd} />
+          <Btn title="Add" icon="add" onPress={quickAdd} />
+        </Row>
+      </Card>
 
       <Card>
         <H2>Meals</H2>
@@ -180,10 +309,78 @@ export default function Nutrition() {
         onClose={() => setAiOpen(false)}
         onSaved={() => {
           setAiOpen(false);
+          toast('Meal logged', { icon: 'sparkles' });
           reload();
         }}
         userId={session!.user.id}
       />
+    </Screen>
+  );
+}
+
+function Macro({ label, g, target, color }: { label: string; g: number; target?: number; color: string }) {
+  const c = useTheme();
+  return (
+    <Row gap={8}>
+      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />
+      <Text style={{ color: c.text, fontWeight: '700', flex: 1 }}>{label}</Text>
+      <Text style={{ color: c.muted, fontVariant: ['tabular-nums'] }}>
+        {Math.round(g)}
+        {target ? ` / ${target}` : ''} g
+      </Text>
+    </Row>
+  );
+}
+
+/** Food stays locked until the user has targets (from Kai or typed in). */
+function LockedFood() {
+  const c = useTheme();
+  const { updateProfile } = useAuth();
+  const [manual, setManual] = useState(false);
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const [busy, setBusy] = useState(false);
+  const saveManual = async () => {
+    const k = Math.round(num(kcal));
+    const pr = Math.round(num(protein));
+    if (k < 1000 || k > 6000) return notify('Calories should be between 1000 and 6000');
+    if (pr < 30 || pr > 400) return notify('Protein should be between 30 and 400 g');
+    setBusy(true);
+    try {
+      await updateProfile({ calories_target: k, protein_target: pr, targets_source: 'manual', plan_updated_at: new Date().toISOString() });
+      toast('Goals set — Food unlocked', { icon: 'lock-open' });
+    } catch (e: any) {
+      notify('Could not save', e?.message ?? String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Screen>
+      <FadeIn>
+        <View style={{ alignItems: 'center', gap: 12, paddingVertical: 24 }}>
+          <View style={{ width: 84, height: 84, borderRadius: 28, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="lock-closed" size={38} color={c.accent} />
+          </View>
+          <Text style={{ color: c.text, fontSize: 24, fontWeight: '900', textAlign: 'center' }}>Set your goals to unlock Food</Text>
+          <Muted style={{ textAlign: 'center', maxWidth: 420 }}>
+            Calories only mean something against a target. Let Kai build one from your body and goal (2 minutes), or type your own.
+          </Muted>
+        </View>
+      </FadeIn>
+      <Btn title="Set my goals with Kai" icon="sparkles" onPress={() => router.push('/goal-coach' as never)} />
+      {!manual ? (
+        <Btn title="I'll set them myself" variant="secondary" onPress={() => setManual(true)} />
+      ) : (
+        <Card>
+          <H2>Your daily targets</H2>
+          <Row gap={10}>
+            <Field containerStyle={{ flex: 1 }} label="Calories" value={kcal} onChangeText={setKcal} keyboardType="number-pad" />
+            <Field containerStyle={{ flex: 1 }} label="Protein g" value={protein} onChangeText={setProtein} keyboardType="number-pad" />
+          </Row>
+          <Btn title="Save & unlock" icon="lock-open" onPress={saveManual} loading={busy} />
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -223,6 +420,7 @@ function AiModal({
   userId: string;
 }) {
   const c = useTheme();
+  const kb = useKeyboardHeight();
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState('');
@@ -280,10 +478,10 @@ function AiModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
         <View
           style={{
-            backgroundColor: c.bg,
+            backgroundColor: solid(c),
             borderTopLeftRadius: 22,
             borderTopRightRadius: 22,
             maxHeight: '92%',

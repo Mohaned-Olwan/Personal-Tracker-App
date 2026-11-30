@@ -1,0 +1,287 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { AreaChart, BarChart, ProgressRing } from '@/components/charts';
+import { Card, H2, Muted, Row, Screen, Segmented } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { lastNDays, prettyDate, today, weekday } from '@/lib/date';
+import { moduleOn, type ModuleKey } from '@/lib/nav';
+import { periodDaySet } from '@/lib/reminders';
+import { fmtCompact, fmtMoney, prayersDone, sum } from '@/lib/stats';
+import { supabase } from '@/lib/supabase';
+import { tint, useTheme } from '@/lib/theme';
+import type { PrayerRow } from '@/lib/types';
+import { useLoader } from '@/lib/useLoader';
+
+type Range = 7 | 30 | 90;
+type Rows = Record<string, any[]>;
+
+export default function Insights() {
+  const c = useTheme();
+  const { profile } = useAuth();
+  const p = profile!;
+  const [range, setRange] = useState<Range>(30);
+  const [r, setR] = useState<Rows>({});
+  const on = (k: ModuleKey) => moduleOn(p, k);
+  const days = lastNDays(range);
+  const prev = lastNDays(range, days[0]).slice(0, -1); // the same-length period before
+
+  useLoader(async () => {
+    const from = lastNDays(range * 2)[0];
+    const q = (t: string, cols: string) => supabase.from(t).select(cols).gte('log_date', from).limit(5000);
+    const [calories, water, sleep, training, habits, hlogs, body, finance, prayers, meds, mlogs, tasks, cycles] = await Promise.all([
+      q('calories', 'log_date,calories,protein'),
+      q('water_logs', 'log_date,amount_ml'),
+      q('sleep', 'log_date,sleep_hours'),
+      q('training', 'log_date,weight,reps'),
+      supabase.from('habits').select('id').eq('is_active', true),
+      q('habit_logs', 'log_date,habit_id,completed'),
+      q('body_logs', 'log_date,weight_kg'),
+      q('finance', 'log_date,income,expenses'),
+      q('prayers', '*'),
+      supabase.from('medications').select('id,times,start_date,end_date,is_active'),
+      q('med_logs', 'log_date,med_id'),
+      supabase.from('tasks').select('is_completed,completed_at,created_at').gte('created_at', new Date(Date.now() - range * 2 * 86400_000).toISOString()),
+      p.gender === 'female' ? supabase.from('period_cycles').select('start_date,end_date') : Promise.resolve({ data: [] }),
+    ]);
+    setR({
+      calories: calories.data ?? [], water: water.data ?? [], sleep: sleep.data ?? [], training: training.data ?? [],
+      habits: habits.data ?? [], hlogs: hlogs.data ?? [], body: body.data ?? [], finance: finance.data ?? [],
+      prayers: prayers.data ?? [], meds: meds.data ?? [], mlogs: mlogs.data ?? [], tasks: tasks.data ?? [], cycles: cycles.data ?? [],
+    });
+  }, [range]);
+
+  const by = (rows: any[] | undefined, ds: string[], f: (x: any) => number) =>
+    ds.map((d) => sum((rows ?? []).filter((x) => x.log_date === d), f));
+  const avgLogged = (vals: number[]) => {
+    const v = vals.filter((x) => x > 0);
+    return v.length ? sum(v, (x) => x) / v.length : 0;
+  };
+  const label = (d: string) => (range === 7 ? weekday(d).slice(0, 2) : String(Number(d.slice(8))));
+  const series = (vals: number[]) => days.map((d, i) => ({ label: label(d), value: vals[i] }));
+
+  // nutrition
+  const kcal = by(r.calories, days, (x) => +x.calories);
+  const kcalPrev = by(r.calories, prev, (x) => +x.calories);
+  const protein = by(r.calories, days, (x) => +x.protein);
+  const foodDays = kcal.filter((v) => v > 0).length;
+  // water
+  const water = by(r.water, days, (x) => +x.amount_ml / 1000);
+  const waterPrev = by(r.water, prev, (x) => +x.amount_ml / 1000);
+  // sleep
+  const sleep = by(r.sleep, days, (x) => +x.sleep_hours);
+  const sleepPrev = by(r.sleep, prev, (x) => +x.sleep_hours);
+  // training
+  const vol = by(r.training, days, (x) => +x.weight * +x.reps);
+  const trainDays = vol.filter((v) => v > 0).length;
+  const trainDaysPrev = by(r.training, prev, (x) => +x.weight * +x.reps).filter((v) => v > 0).length;
+  // habits
+  const nHabits = (r.habits ?? []).length;
+  const habitPct = days.map((d) => (nHabits ? (r.hlogs ?? []).filter((l) => l.log_date === d && l.completed).length / nHabits : 0));
+  const habitAvg = nHabits ? sum(habitPct, (x) => x) / habitPct.length : 0;
+  const habitPrev = nHabits ? sum(prev.map((d) => (r.hlogs ?? []).filter((l) => l.log_date === d && l.completed).length / nHabits), (x) => x) / prev.length : 0;
+  // weight
+  const wMap = new Map((r.body ?? []).filter((b) => b.weight_kg != null).map((b) => [b.log_date, Number(b.weight_kg)]));
+  const weights = days.map((d) => wMap.get(d) ?? null);
+  const wVals = weights.filter((x): x is number => x != null);
+  // money
+  const net = by(r.finance, days, (x) => +x.income - +x.expenses);
+  const spend = by(r.finance, days, (x) => +x.expenses);
+  const spendPrev = by(r.finance, prev, (x) => +x.expenses);
+  // prayers (period days excused)
+  const excused = periodDaySet(r.cycles ?? [], p.period_length_days ?? 5);
+  const prayerDays = days.filter((d) => !excused.has(d));
+  const prayed = sum(prayerDays, (d) => prayersDone((r.prayers ?? []).find((x: PrayerRow) => x.log_date === d)));
+  const prayerPct = prayerDays.length ? prayed / (prayerDays.length * 5) : 0;
+  // meds
+  const medExpected = sum(r.meds ?? [], (m) => days.filter((d) => d >= m.start_date && (!m.end_date || d <= m.end_date) && d <= today()).length * (m.times?.length ?? 0));
+  const medTaken = (r.mlogs ?? []).filter((l) => days.includes(l.log_date)).length;
+  // tasks
+  const since = new Date(Date.now() - range * 86400_000).toISOString();
+  const tasksDone = (r.tasks ?? []).filter((t) => t.is_completed && t.completed_at >= since).length;
+  const tasksAdded = (r.tasks ?? []).filter((t) => t.created_at >= since).length;
+
+  const trend = (now: number, before: number, unit = '', goodUp = true, digits = 1) => {
+    if (!before) return null;
+    const diff = now - before;
+    const up = diff > 0;
+    const good = goodUp ? up : !up;
+    return (
+      <Row gap={4}>
+        <Ionicons name={up ? 'trending-up' : 'trending-down'} size={14} color={Math.abs(diff) < 1e-9 ? c.muted : good ? c.accent : c.danger} />
+        <Text style={{ color: c.muted, fontSize: 12 }}>
+          {up ? '+' : ''}
+          {diff.toFixed(digits)}
+          {unit} vs previous {range} days
+        </Text>
+      </Row>
+    );
+  };
+
+  // headline wins & slips
+  const notes: { good: boolean; text: string }[] = [];
+  if (on('water')) {
+    const a = avgLogged(water);
+    if (a) notes.push({ good: a * 1000 >= (p.water_goal_ml ?? 2500) * 0.9, text: `Water: ${a.toFixed(1)} L/day on logged days (goal ${((p.water_goal_ml ?? 2500) / 1000).toFixed(1)} L)` });
+  }
+  if (on('training')) {
+    const a = avgLogged(sleep);
+    if (a) notes.push({ good: a >= 7, text: `Sleep averaged ${a.toFixed(1)} h${a < 7 ? ', under the 7 h line' : ''}` });
+  }
+  if (on('nutrition') && p.calories_target) {
+    const a = avgLogged(kcal);
+    if (a) notes.push({ good: Math.abs(a - p.calories_target) / p.calories_target < 0.1, text: `Calories ${Math.round(a)}/day vs target ${p.calories_target} · logged ${foodDays}/${range} days` });
+  }
+  if (on('habits') && nHabits) notes.push({ good: habitAvg >= 0.7, text: `Habits: ${Math.round(habitAvg * 100)}% completion` });
+  if (on('meds') && medExpected) notes.push({ good: medTaken / medExpected >= 0.9, text: `Medicines: ${Math.round((medTaken / medExpected) * 100)}% of doses taken` });
+  if (on('prayers') && prayerDays.length) notes.push({ good: prayerPct >= 0.9, text: `Prayers: ${Math.round(prayerPct * 100)}%${excused.size ? ' (period days excused)' : ''}` });
+
+  return (
+    <Screen>
+      <Segmented<string>
+        value={String(range)}
+        onChange={(v) => setRange(Number(v) as Range)}
+        options={[
+          { value: '7', label: '7 days' },
+          { value: '30', label: '30 days' },
+          { value: '90', label: '90 days' },
+        ]}
+      />
+
+      {notes.length ? (
+        <Card>
+          <H2>The short version</H2>
+          {notes.map((n) => (
+            <Row key={n.text} gap={8}>
+              <Ionicons name={n.good ? 'checkmark-circle' : 'alert-circle'} size={18} color={n.good ? c.accent : c.warn} />
+              <Text style={{ color: c.text, flex: 1 }}>{n.text}</Text>
+            </Row>
+          ))}
+          {on('coach') ? (
+            <Text onPress={() => router.push({ pathname: '/coach', params: { q: `Review my last ${range} days and give me the 3 most important fixes.` } } as never)} style={{ color: c.accent, fontWeight: '800' }}>
+              Ask Kai for a full review →
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* consistency rings */}
+      <Card>
+        <H2>Consistency</H2>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', gap: 12 }}>
+          {on('habits') && nHabits ? <Gauge label="Habits" v={habitAvg} color="#FF9F0A" /> : null}
+          {on('nutrition') ? <Gauge label="Food logged" v={foodDays / range} color={c.accent} /> : null}
+          {on('meds') && medExpected ? <Gauge label="Medicines" v={medTaken / medExpected} color="#F472B6" /> : null}
+          {on('prayers') && prayerDays.length ? <Gauge label="Prayers" v={prayerPct} color="#2DD4A3" /> : null}
+          {on('training') ? <Gauge label="Train days" v={trainDays / range} color="#818CF8" sub={`${trainDays} days`} /> : null}
+        </View>
+      </Card>
+
+      {on('body') && wVals.length ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Weight</H2>
+            <Text style={{ color: c.text, fontWeight: '800' }}>
+              {wVals[wVals.length - 1].toFixed(1)} kg
+              {wVals.length > 1 ? (
+                <Text style={{ color: wVals[wVals.length - 1] <= wVals[0] ? c.accent : c.warn }}>
+                  {'  '}
+                  {wVals[wVals.length - 1] - wVals[0] > 0 ? '+' : ''}
+                  {(wVals[wVals.length - 1] - wVals[0]).toFixed(1)}
+                </Text>
+              ) : null}
+            </Text>
+          </Row>
+          <AreaChart points={weights} goal={p.target_weight_kg != null ? Number(p.target_weight_kg) : null} format={(v) => v.toFixed(1)} labels={[prettyDate(days[0]), 'today']} />
+        </Card>
+      ) : null}
+
+      {on('nutrition') ? (
+        <Card>
+          <H2>Calories</H2>
+          <Muted>avg {Math.round(avgLogged(kcal))} kcal on logged days · protein avg {Math.round(avgLogged(protein))} g</Muted>
+          <BarChart data={series(kcal)} goal={p.calories_target} format={fmtCompact} />
+          {trend(avgLogged(kcal), avgLogged(kcalPrev), ' kcal', false, 0)}
+        </Card>
+      ) : null}
+
+      {on('water') ? (
+        <Card>
+          <H2>Water</H2>
+          <BarChart data={series(water)} color="#38BDF8" goal={(p.water_goal_ml ?? 2500) / 1000} format={(v) => `${v.toFixed(1)} L`} />
+          {trend(avgLogged(water), avgLogged(waterPrev), ' L')}
+        </Card>
+      ) : null}
+
+      {on('training') ? (
+        <>
+          <Card>
+            <H2>Sleep</H2>
+            <AreaChart points={sleep.map((v) => v || null)} color="#818CF8" goal={7.5} format={(v) => `${v.toFixed(1)}h`} labels={[prettyDate(days[0]), 'today']} />
+            {trend(avgLogged(sleep), avgLogged(sleepPrev), ' h')}
+          </Card>
+          <Card>
+            <H2>Training volume</H2>
+            <Muted>{trainDays} training days · {fmtCompact(sum(vol, (x) => x))} kg moved</Muted>
+            <BarChart data={series(vol)} color="#FF9F0A" format={fmtCompact} />
+            {trend(trainDays, trainDaysPrev, ' days', true, 0)}
+          </Card>
+        </>
+      ) : null}
+
+      {on('habits') && nHabits ? (
+        <Card>
+          <H2>Habit completion</H2>
+          <BarChart data={series(habitPct.map((x) => Math.round(x * 100)))} color="#FF9F0A" goal={100} format={(v) => `${Math.round(v)}%`} />
+          {trend(habitAvg * 100, habitPrev * 100, ' pts', true, 0)}
+        </Card>
+      ) : null}
+
+      {on('finance') ? (
+        <Card>
+          <H2>Money</H2>
+          <Muted>
+            spent {fmtMoney(sum(spend, (x) => x))} · net {fmtMoney(sum(net, (x) => x))}
+          </Muted>
+          <BarChart data={series(net)} color={c.accent} format={fmtMoney} />
+          {trend(sum(spend, (x) => x), sum(spendPrev, (x) => x), '', false, 0)}
+        </Card>
+      ) : null}
+
+      {on('tasks') ? (
+        <Card>
+          <H2>Tasks</H2>
+          <Row gap={20}>
+            <Big label="completed" v={tasksDone} color={c.accent} />
+            <Big label="added" v={tasksAdded} color={c.muted} />
+          </Row>
+          <Muted>{tasksDone >= tasksAdded ? "You're finishing more than you add. Good control." : 'Adding faster than finishing. Prune the "Later / drop" box.'}</Muted>
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+function Gauge({ label, v, color, sub }: { label: string; v: number; color: string; sub?: string }) {
+  const c = useTheme();
+  return (
+    <View style={{ alignItems: 'center', gap: 6, width: 92 }}>
+      <ProgressRing size={74} stroke={8} progress={v} color={color} track={tint(color, 0.15)}>
+        <Text style={{ color: c.text, fontWeight: '900' }}>{Math.round(Math.min(1, v) * 100)}%</Text>
+      </ProgressRing>
+      <Text style={{ color: c.muted, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>{sub ?? label}</Text>
+      {sub ? <Text style={{ color: c.muted, fontSize: 11 }}>{label}</Text> : null}
+    </View>
+  );
+}
+
+function Big({ label, v, color }: { label: string; v: number; color: string }) {
+  const c = useTheme();
+  return (
+    <View>
+      <Text style={{ color, fontSize: 30, fontWeight: '900' }}>{v}</Text>
+      <Text style={{ color: c.muted, fontSize: 12 }}>{label}</Text>
+    </View>
+  );
+}

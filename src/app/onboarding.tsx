@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn, Card, Chip, Field, H1, H2, Label, Muted, num, Row, Screen, Segmented } from '@/components/ui';
+import { DateField } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
 import { ACTIVITY, bmiCategory, calcBmi } from '@/lib/body';
 import { addDays, isValidYMD, today } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/lib/theme';
+import { useTheme, screenBg } from '@/lib/theme';
 import { RELIGIONS, type Activity, type Gender, type Profile, type Religion } from '@/lib/types';
 
 /**
@@ -37,13 +38,13 @@ export default function Onboarding() {
     setErr(null);
     const h = num(height), w = num(weight), tw = num(target);
     if (!name.trim()) return setErr('Name is required.');
-    if (!isValidYMD(dob)) return setErr('Date of birth must be YYYY-MM-DD.');
+    if (!isValidYMD(dob)) return setErr('Pick your date of birth.');
     if (!gender) return setErr('Pick a gender.');
     if (!religion) return setErr('Pick a religion option.');
     if (h < 100 || h > 250) return setErr('Height in cm (100–250).');
     if (w < 25 || w > 400) return setErr('Current weight in kg.');
     if (tw && (tw < 25 || tw > 400)) return setErr('Target weight in kg.');
-    if (targetDate && !isValidYMD(targetDate)) return setErr('Target date must be YYYY-MM-DD.');
+    if (tw && targetDate && !isValidYMD(targetDate)) return setErr('Pick a target date.');
     if (!activity) return setErr('Pick your activity level.');
 
     setBusy(true);
@@ -69,7 +70,7 @@ export default function Onboarding() {
         .from('body_logs')
         .upsert({ user_id: uid, log_date: today(), weight_kg: w }, { onConflict: 'user_id,log_date' });
       if (e2) throw e2;
-      setProfile(data as Profile); // -> status "needsGoals" -> goal coach opens
+      setProfile(data as Profile); // -> status "ready" -> home opens (with the intro tour)
     } catch (e: any) {
       setErr(e?.message ?? String(e));
     } finally {
@@ -78,18 +79,26 @@ export default function Onboarding() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: screenBg(c) }}>
       <Screen>
         <View style={{ gap: 6 }}>
-          <Muted>Step 1 of 2 · About you</Muted>
+          <Muted>Welcome to Kai · About you</Muted>
           <H1>{p ? "Let's finish your profile" : "Let's set your baseline"}</H1>
-          <Muted>Next, Kai uses this to build a realistic plan and set your calorie & protein targets.</Muted>
+          <Muted>Kai keeps your whole life on track: health, habits, tasks, money and more. This takes a minute.</Muted>
         </View>
 
         <Card>
           <H2>Basics</H2>
           <Field label="Name" value={name} onChangeText={setName} autoCapitalize="words" />
-          <Field label="Date of birth" value={dob} onChangeText={setDob} placeholder="YYYY-MM-DD" autoCorrect={false} />
+          <DateField
+            label="Date of birth"
+            value={dob || null}
+            onChange={(v) => setDob(v ?? '')}
+            placeholder="Pick your birthday"
+            minYear={new Date().getFullYear() - 90}
+            maxYear={new Date().getFullYear() - 10}
+            defaultValue={`${new Date().getFullYear() - 22}-01-01`}
+          />
           <View style={{ gap: 6 }}>
             <Label>Gender</Label>
             <Segmented<Gender | ''>
@@ -124,7 +133,7 @@ export default function Onboarding() {
             </Muted>
           ) : null}
           <Field label="Target weight (kg)" value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
-          <Field label="By when" value={targetDate} onChangeText={setTargetDate} placeholder="YYYY-MM-DD" autoCorrect={false} />
+          <DateField label="By when" value={targetDate || null} onChange={(v) => setTargetDate(v ?? '')} maxYear={new Date().getFullYear() + 4} minYear={new Date().getFullYear()} />
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {[3, 6, 9, 12].map((m) => {
               const d = addDays(today(), Math.round(m * 30.4));
@@ -159,7 +168,7 @@ export default function Onboarding() {
         </Card>
 
         {err ? <Text style={{ color: c.danger, fontWeight: '700' }}>{err}</Text> : null}
-        <Btn title="Continue to Kai" icon="sparkles" onPress={submit} loading={busy} />
+        <Btn title="Let's go" icon="arrow-forward" onPress={submit} loading={busy} />
       </Screen>
     </SafeAreaView>
   );

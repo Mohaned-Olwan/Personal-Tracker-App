@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Btn, Card, confirmAsync, Empty, Field, H2, IconBtn, Muted, notify, Row, Screen } from '@/components/ui';
+import { toast } from '@/components/motion';
 import { useAuth } from '@/lib/auth';
+import { useKeyboardHeight } from '@/lib/keyboard';
 import { prettyDateTime } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
@@ -72,6 +74,7 @@ function NoteEditor({
   onSaved: () => void;
 }) {
   const c = useTheme();
+  const kb = useKeyboardHeight();
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -91,6 +94,7 @@ function NoteEditor({
       : await supabase.from('notes').insert({ ...row, user_id: userId });
     setBusy(false);
     if (res.error) return notify('Save failed', res.error.message);
+    toast('Note saved', { icon: 'document-text' });
     onSaved();
   };
 
@@ -103,7 +107,7 @@ function NoteEditor({
 
   return (
     <Modal visible={!!note} animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg, paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
         <ScrollView contentContainerStyle={{ padding: 18, paddingTop: Platform.OS === 'web' ? 18 : 52, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
           <Row style={{ justifyContent: 'space-between' }}>
             <H2>{note?.id ? 'Edit note' : 'New note'}</H2>
