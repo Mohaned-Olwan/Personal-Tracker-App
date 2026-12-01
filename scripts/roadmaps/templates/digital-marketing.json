@@ -1,0 +1,56 @@
+{
+ "id": "kai-digital-marketing",
+ "title": "Digital Marketing Basics",
+ "field": "Business",
+ "description": "Get attention and customers online without wasting money.",
+ "sections": [
+  {
+   "title": "Foundations",
+   "topics": [
+    {
+     "title": "Define your target customer"
+    },
+    {
+     "title": "Your value proposition in one line"
+    },
+    {
+     "title": "The marketing funnel"
+    }
+   ]
+  },
+  {
+   "title": "Channels",
+   "topics": [
+    {
+     "title": "Social media content plan"
+    },
+    {
+     "title": "Short-form video basics"
+    },
+    {
+     "title": "Search (SEO) basics"
+    },
+    {
+     "title": "Paid ads: Facebook/Instagram basics"
+    },
+    {
+     "title": "Email and WhatsApp marketing"
+    }
+   ]
+  },
+  {
+   "title": "Measure",
+   "topics": [
+    {
+     "title": "Key metrics: reach, clicks, conversion, cost per customer"
+    },
+    {
+     "title": "Run a small A/B test"
+    },
+    {
+     "title": "Monthly marketing review"
+    }
+   ]
+  }
+ ]
+}

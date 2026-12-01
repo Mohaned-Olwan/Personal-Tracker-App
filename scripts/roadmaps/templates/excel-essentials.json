@@ -1,0 +1,76 @@
+{
+ "id": "kai-excel-essentials",
+ "title": "Excel Essentials for Work",
+ "field": "Data & AI",
+ "description": "The Excel skills every analyst and office job uses daily.",
+ "sections": [
+  {
+   "title": "Basics",
+   "topics": [
+    {
+     "title": "Tables, ranges and formatting"
+    },
+    {
+     "title": "Sorting, filtering and freeze panes"
+    },
+    {
+     "title": "Absolute vs relative references"
+    },
+    {
+     "title": "Data validation (dropdowns)"
+    }
+   ]
+  },
+  {
+   "title": "Formulas",
+   "topics": [
+    {
+     "title": "SUM, AVERAGE, COUNT and their IFS versions"
+    },
+    {
+     "title": "IF and nested logic"
+    },
+    {
+     "title": "XLOOKUP (and VLOOKUP)"
+    },
+    {
+     "title": "Text functions: LEFT, MID, TEXT, TEXTJOIN"
+    },
+    {
+     "title": "Date and time math"
+    }
+   ]
+  },
+  {
+   "title": "Analysis",
+   "topics": [
+    {
+     "title": "PivotTables"
+    },
+    {
+     "title": "Conditional formatting for KPIs"
+    },
+    {
+     "title": "Charts that tell one story"
+    },
+    {
+     "title": "FILTER, UNIQUE and SORT"
+    }
+   ]
+  },
+  {
+   "title": "Automation",
+   "topics": [
+    {
+     "title": "Power Query basics"
+    },
+    {
+     "title": "Recording a simple macro"
+    },
+    {
+     "title": "Build a one-click daily report"
+    }
+   ]
+  }
+ ]
+}

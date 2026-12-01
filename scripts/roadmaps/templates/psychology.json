@@ -1,0 +1,70 @@
+{
+ "id": "kai-psychology",
+ "title": "Introduction to Psychology",
+ "field": "Mind",
+ "description": "How people think, feel and behave, and how to use it in daily life.",
+ "sections": [
+  {
+   "title": "Foundations",
+   "topics": [
+    {
+     "title": "What psychology studies and how"
+    },
+    {
+     "title": "The brain and behaviour basics"
+    },
+    {
+     "title": "Nature vs nurture"
+    }
+   ]
+  },
+  {
+   "title": "Mind",
+   "topics": [
+    {
+     "title": "Memory and how to remember more"
+    },
+    {
+     "title": "Attention and focus"
+    },
+    {
+     "title": "Cognitive biases"
+    },
+    {
+     "title": "Emotions and regulation"
+    }
+   ]
+  },
+  {
+   "title": "Behaviour",
+   "topics": [
+    {
+     "title": "Habits and reinforcement"
+    },
+    {
+     "title": "Motivation"
+    },
+    {
+     "title": "Social influence and persuasion"
+    },
+    {
+     "title": "Personality theories"
+    }
+   ]
+  },
+  {
+   "title": "Applied",
+   "topics": [
+    {
+     "title": "Stress and coping"
+    },
+    {
+     "title": "Learning science (spacing, retrieval)"
+    },
+    {
+     "title": "Apply one idea to your week"
+    }
+   ]
+  }
+ ]
+}

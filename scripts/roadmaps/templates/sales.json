@@ -1,0 +1,59 @@
+{
+ "id": "kai-sales",
+ "title": "Sales Fundamentals",
+ "field": "Business",
+ "description": "Find customers, understand their needs and close deals honestly.",
+ "sections": [
+  {
+   "title": "Mindset",
+   "topics": [
+    {
+     "title": "Selling is solving problems"
+    },
+    {
+     "title": "Know your product and customer deeply"
+    }
+   ]
+  },
+  {
+   "title": "Process",
+   "topics": [
+    {
+     "title": "Prospecting and lead lists"
+    },
+    {
+     "title": "Opening a conversation"
+    },
+    {
+     "title": "Discovery questions"
+    },
+    {
+     "title": "Present the solution to their need"
+    },
+    {
+     "title": "Handle objections"
+    },
+    {
+     "title": "Ask for the close"
+    },
+    {
+     "title": "Follow up without being annoying"
+    }
+   ]
+  },
+  {
+   "title": "Skills",
+   "topics": [
+    {
+     "title": "Active listening"
+    },
+    {
+     "title": "Negotiation basics"
+    },
+    {
+     "title": "Track a simple sales pipeline"
+    }
+   ]
+  }
+ ]
+}

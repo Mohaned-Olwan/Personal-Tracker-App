@@ -1,7 +1,7 @@
 {
   "id": "kai-power-query",
   "title": "Excel Power Query for Reporting",
-  "field": "Business & Data",
+  "field": "Data & AI",
   "description": "Go from copy-paste reports to refresh-in-one-click. Built around real operational data like attendance, schedules and KPIs.",
   "sections": [
     { "title": "Foundations", "topics": [

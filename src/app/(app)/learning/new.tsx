@@ -2,27 +2,22 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { toast } from '@/components/motion';
-import { Btn, Card, Field, H2, Muted, notify, Row, Screen } from '@/components/ui';
+import { Btn, Card, Field, Muted, notify, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { parseOutline, type Section } from '@/lib/learning';
-import { peekDraft, setDraft } from '@/lib/learningDraft';
+import { parseOutline } from '@/lib/learning';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 
-const toOutline = (sections: Section[]) => sections.map((s) => `# ${s.title}\n${s.topics.map((t) => `- ${t.title}`).join('\n')}`).join('\n\n');
-
-/** Create a roadmap: written by hand / pasted, or a draft Kai built (editable before saving). */
+/** Create a roadmap: written by hand or pasted as an outline. */
 export default function NewRoadmap() {
   const c = useTheme();
   const { session } = useAuth();
-  const [draft] = useState(peekDraft);
-  const original = draft ? toOutline(draft.sections) : '';
-  const [title, setTitle] = useState(draft?.title ?? '');
-  const [desc, setDesc] = useState(draft?.description ?? '');
-  const [outline, setOutline] = useState(original);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [outline, setOutline] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const sections = useMemo(() => (draft && outline === original ? draft.sections : parseOutline(outline)), [outline, draft, original]);
+  const sections = useMemo(() => parseOutline(outline), [outline]);
   const count = sections.reduce((a, s) => a + s.topics.length, 0);
 
   const save = async () => {
@@ -31,24 +26,17 @@ export default function NewRoadmap() {
     setBusy(true);
     const { data, error } = await supabase
       .from('learning_roadmaps')
-      .insert({ user_id: session!.user.id, source: draft?.source ?? 'custom', title: title.trim(), description: desc.trim() || null, sections })
+      .insert({ user_id: session!.user.id, source: 'custom', title: title.trim(), description: desc.trim() || null, sections })
       .select('id')
       .single();
     setBusy(false);
     if (error) return notify('Save failed', error.message);
-    setDraft(null);
     toast('Roadmap saved', { icon: 'school' });
     router.replace(`/learning/${data.id}` as never);
   };
 
   return (
     <Screen>
-      {draft ? (
-        <Card>
-          <H2>Kai's plan</H2>
-          <Muted>Check it before saving: rename, reorder or delete lines in the outline. You can add topics later too.</Muted>
-        </Card>
-      ) : null}
       <Card>
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. SQL for reporting" />
         <Field label="Why / goal (optional)" value={desc} onChangeText={setDesc} placeholder="What finishing this gets you" />

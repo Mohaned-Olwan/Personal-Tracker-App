@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
-import { invokeAi } from './ai';
 
 /**
  * Learning catalog: built nightly by .github/workflows/roadmaps.yml from OSSU, Kai's own templates
@@ -16,7 +15,7 @@ export type CatalogEntry = {
   title: string;
   description: string;
   field?: string;
-  source: 'kai' | 'ossu' | 'roadmap.sh';
+  source: 'kai' | 'ossu' | 'microsoft' | 'community' | 'roadmap.sh';
   source_name: string;
   license: string;
   url?: string;
@@ -130,19 +129,3 @@ export const searchLinks = (q: string) => [
   { label: 'YouTube', icon: 'logo-youtube' as const, url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` },
   { label: 'Google', icon: 'search' as const, url: `https://www.google.com/search?q=${encodeURIComponent(q)}` },
 ];
-
-/* ---------- Kai builds a roadmap ---------- */
-export type KaiDraft = { title: string; description: string; sections: Section[] };
-export async function kaiBuildRoadmap(goal: string, level: string, time: string): Promise<KaiDraft> {
-  const res = await invokeAi<{ roadmap: KaiDraft }>({ mode: 'roadmap', prompt: goal, level, time });
-  const r = res?.roadmap;
-  if (!r?.sections?.length) throw new Error("Kai couldn't build a roadmap from that. Try describing the goal in more detail");
-  // normalise ids
-  const secs = r.sections.map((s, i) => ({
-    id: slugId(s.title) + '-' + i,
-    title: String(s.title),
-    note: s.note ? String(s.note) : undefined,
-    topics: (s.topics ?? []).map((t, j) => ({ id: slugId(t.title) + '-' + i + '-' + j, title: String(t.title), note: t.note ? String(t.note) : undefined })),
-  }));
-  return { title: String(r.title || goal), description: String(r.description || ''), sections: secs.filter((s) => s.topics.length) };
-}

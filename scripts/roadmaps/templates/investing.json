@@ -1,0 +1,70 @@
+{
+ "id": "kai-investing",
+ "title": "Investing Basics",
+ "field": "Money",
+ "description": "Grow your money with a long-term, low-risk-of-ruin approach.",
+ "sections": [
+  {
+   "title": "Before investing",
+   "topics": [
+    {
+     "title": "Emergency fund first"
+    },
+    {
+     "title": "Pay off high-interest debt"
+    },
+    {
+     "title": "Define goals and time horizon"
+    }
+   ]
+  },
+  {
+   "title": "Concepts",
+   "topics": [
+    {
+     "title": "Risk and return"
+    },
+    {
+     "title": "Compound growth"
+    },
+    {
+     "title": "Diversification"
+    },
+    {
+     "title": "Fees and why they matter"
+    }
+   ]
+  },
+  {
+   "title": "Assets",
+   "topics": [
+    {
+     "title": "Stocks and index funds"
+    },
+    {
+     "title": "Bonds and savings certificates"
+    },
+    {
+     "title": "Gold and real estate"
+    },
+    {
+     "title": "Crypto: risks to understand"
+    }
+   ]
+  },
+  {
+   "title": "Practice",
+   "topics": [
+    {
+     "title": "Pick an investing platform available to you"
+    },
+    {
+     "title": "Start small and automate monthly"
+    },
+    {
+     "title": "Review once a quarter, not daily"
+    }
+   ]
+  }
+ ]
+}

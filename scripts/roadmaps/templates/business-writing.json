@@ -1,0 +1,70 @@
+{
+ "id": "kai-business-writing",
+ "title": "Clear Business Writing",
+ "field": "Communication",
+ "description": "Write emails, reports and messages that people read and act on.",
+ "sections": [
+  {
+   "title": "Basics",
+   "topics": [
+    {
+     "title": "Lead with the point (bottom line up front)"
+    },
+    {
+     "title": "One idea per paragraph"
+    },
+    {
+     "title": "Cut long sentences in half"
+    },
+    {
+     "title": "Use plain words, not jargon"
+    }
+   ]
+  },
+  {
+   "title": "Emails",
+   "topics": [
+    {
+     "title": "Subject lines that say the action"
+    },
+    {
+     "title": "Make the ask clear with a deadline"
+    },
+    {
+     "title": "Write escalation emails that stay calm"
+    },
+    {
+     "title": "Reply-all etiquette"
+    }
+   ]
+  },
+  {
+   "title": "Reports",
+   "topics": [
+    {
+     "title": "Summarise a report in 3 bullet points"
+    },
+    {
+     "title": "Present numbers with context (vs target, vs last week)"
+    },
+    {
+     "title": "Write recommendations, not just findings"
+    }
+   ]
+  },
+  {
+   "title": "Polish",
+   "topics": [
+    {
+     "title": "Edit: read it out loud"
+    },
+    {
+     "title": "Adjust tone for seniors vs peers"
+    },
+    {
+     "title": "Build reusable templates"
+    }
+   ]
+  }
+ ]
+}

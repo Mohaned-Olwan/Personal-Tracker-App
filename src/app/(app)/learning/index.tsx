@@ -3,15 +3,12 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { ProgressRing } from '@/components/charts';
-import { Btn, Card, Chip, Field, H2, Label, Muted, notify, Row, Screen } from '@/components/ui';
-import { kaiBuildRoadmap, nextTopic, progressOf, type LearningRoadmap, type ProgressRow } from '@/lib/learning';
-import { setDraft } from '@/lib/learningDraft';
+import { Btn, Card, H2, Muted, Row, Screen } from '@/components/ui';
+import { nextTopic, progressOf, type LearningRoadmap, type ProgressRow } from '@/lib/learning';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
 import { must, useLoader } from '@/lib/useLoader';
 
-const LEVELS = ['Complete beginner', 'Know the basics', 'Intermediate'];
-const TIMES = ['15 min a day', '30 min a day', '1 hour a day', '2+ hours a day'];
 const SOURCE_TAG: Record<LearningRoadmap['source'], string> = { catalog: 'Catalog', custom: 'My own', kai: 'Built by Kai' };
 
 export default function LearningHome() {
@@ -19,10 +16,6 @@ export default function LearningHome() {
   const [roadmaps, setRoadmaps] = useState<LearningRoadmap[]>([]);
   const [prog, setProg] = useState<ProgressRow[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [goal, setGoal] = useState('');
-  const [level, setLevel] = useState(LEVELS[0]);
-  const [time, setTime] = useState(TIMES[1]);
-  const [building, setBuilding] = useState(false);
 
   useLoader(async () => {
     const [r, p] = await Promise.all([
@@ -33,44 +26,6 @@ export default function LearningHome() {
     setProg(must(p));
     setLoaded(true);
   }, []);
-
-  const build = async () => {
-    if (goal.trim().length < 4) return notify('Tell Kai what you want to learn');
-    setBuilding(true);
-    try {
-      const d = await kaiBuildRoadmap(goal.trim(), level, time);
-      setDraft({ ...d, source: 'kai' });
-      router.push('/learning/new' as never);
-    } catch (e: any) {
-      notify('Kai could not build it', e?.message ?? String(e));
-    } finally {
-      setBuilding(false);
-    }
-  };
-
-  const kaiCard = (
-    <Card>
-      <Row gap={12}>
-        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="sparkles" size={18} color={c.accent} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <H2>Build a roadmap with Kai</H2>
-          <Muted>Say what you want to learn and why. Kai plans the steps, you edit before saving</Muted>
-        </View>
-      </Row>
-      <Field value={goal} onChangeText={setGoal} placeholder="e.g. Learn SQL to build my own WFM reports" multiline style={{ minHeight: 64 }} />
-      <Label>Where are you now?</Label>
-      <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        {LEVELS.map((l) => <Chip key={l} label={l} active={level === l} onPress={() => setLevel(l)} />)}
-      </Row>
-      <Label>Time you can give it</Label>
-      <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        {TIMES.map((t) => <Chip key={t} label={t} active={time === t} onPress={() => setTime(t)} />)}
-      </Row>
-      <Btn title={building ? 'Kai is planning…' : 'Build my roadmap'} icon="sparkles" onPress={build} loading={building} />
-    </Card>
-  );
 
   return (
     <Screen>
@@ -111,17 +66,16 @@ export default function LearningHome() {
         <Card style={{ backgroundColor: tint(c.accent, 0.08), borderColor: tint(c.accent, 0.3) }}>
           <H2>What do you want to learn?</H2>
           <Muted>
-            Follow a ready path from the catalog (free university-level courses and practical guides), write your own, or let Kai build one for
-            your goal. Then tick topics off as you go and Kai keeps you moving.
+            Pick a path from the catalog (free university courses, Microsoft courses and practical guides for work, money, health and more), or
+            write your own. Then tick topics off as you go and Kai keeps you moving.
           </Muted>
         </Card>
       ) : null}
 
       <Row gap={12}>
-        <Btn title="Browse catalog" icon="library-outline" variant="secondary" onPress={() => router.push('/learning/browse' as never)} style={{ flex: 1 }} />
-        <Btn title="Write my own" icon="create-outline" variant="secondary" onPress={() => { setDraft(null); router.push('/learning/new' as never); }} style={{ flex: 1 }} />
+        <Btn title="Browse catalog" icon="library-outline" onPress={() => router.push('/learning/browse' as never)} style={{ flex: 1 }} />
+        <Btn title="Write my own" icon="create-outline" variant="secondary" onPress={() => router.push('/learning/new' as never)} style={{ flex: 1 }} />
       </Row>
-      {kaiCard}
     </Screen>
   );
 }

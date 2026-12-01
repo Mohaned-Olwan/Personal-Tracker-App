@@ -1,0 +1,64 @@
+{
+ "id": "kai-nutrition",
+ "title": "Nutrition Fundamentals",
+ "field": "Health",
+ "description": "Understand food so you can eat for your goals without guessing.",
+ "sections": [
+  {
+   "title": "Energy",
+   "topics": [
+    {
+     "title": "Calories and energy balance"
+    },
+    {
+     "title": "Estimate your maintenance calories"
+    },
+    {
+     "title": "Why the scale moves day to day"
+    }
+   ]
+  },
+  {
+   "title": "Macros",
+   "topics": [
+    {
+     "title": "Protein: how much and best sources"
+    },
+    {
+     "title": "Carbs and fibre"
+    },
+    {
+     "title": "Fats and why you need them"
+    }
+   ]
+  },
+  {
+   "title": "Habits",
+   "topics": [
+    {
+     "title": "Plan meals for busy days"
+    },
+    {
+     "title": "Eating out smartly"
+    },
+    {
+     "title": "Reading nutrition labels"
+    },
+    {
+     "title": "Hydration"
+    }
+   ]
+  },
+  {
+   "title": "Long term",
+   "topics": [
+    {
+     "title": "Sustainable deficits and surpluses"
+    },
+    {
+     "title": "Building a meal routine you enjoy"
+    }
+   ]
+  }
+ ]
+}

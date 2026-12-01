@@ -1,0 +1,87 @@
+{
+ "id": "kai-team-leader",
+ "title": "First-Time Team Leader",
+ "field": "Leadership",
+ "description": "Move from top performer to leading a team: one-on-ones, feedback, targets and hard conversations.",
+ "sections": [
+  {
+   "title": "Mindset",
+   "topics": [
+    {
+     "title": "Your job is now the team's results"
+    },
+    {
+     "title": "Earn trust: be consistent and fair"
+    },
+    {
+     "title": "Know each person's goals and strengths"
+    }
+   ]
+  },
+  {
+   "title": "Running the team",
+   "topics": [
+    {
+     "title": "Weekly one-on-ones that people value"
+    },
+    {
+     "title": "Set clear targets and explain the why"
+    },
+    {
+     "title": "Daily huddles: short and useful"
+    },
+    {
+     "title": "Track KPIs without micromanaging"
+    }
+   ]
+  },
+  {
+   "title": "Feedback and coaching",
+   "topics": [
+    {
+     "title": "Give praise that is specific"
+    },
+    {
+     "title": "Give corrective feedback (situation, behaviour, impact)"
+    },
+    {
+     "title": "Coach with questions, not answers"
+    },
+    {
+     "title": "Build a development plan with each person"
+    }
+   ]
+  },
+  {
+   "title": "Hard parts",
+   "topics": [
+    {
+     "title": "Handle low performance early"
+    },
+    {
+     "title": "Manage conflict between team members"
+    },
+    {
+     "title": "Say no to your manager with data"
+    },
+    {
+     "title": "Handle attendance and lateness issues"
+    }
+   ]
+  },
+  {
+   "title": "Growth",
+   "topics": [
+    {
+     "title": "Delegate tasks you used to do"
+    },
+    {
+     "title": "Build a backup for yourself"
+    },
+    {
+     "title": "Review your own leadership monthly"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "kai-power-bi",
+ "title": "Power BI Basics",
+ "field": "Data & AI",
+ "description": "Turn spreadsheets into interactive dashboards.",
+ "sections": [
+  {
+   "title": "Get data",
+   "topics": [
+    {
+     "title": "Install Power BI Desktop and tour the interface"
+    },
+    {
+     "title": "Import Excel and CSV data"
+    },
+    {
+     "title": "Clean data in Power Query"
+    }
+   ]
+  },
+  {
+   "title": "Model",
+   "topics": [
+    {
+     "title": "Star schema: facts and dimensions"
+    },
+    {
+     "title": "Relationships between tables"
+    },
+    {
+     "title": "Create a date table"
+    }
+   ]
+  },
+  {
+   "title": "DAX",
+   "topics": [
+    {
+     "title": "Measures vs calculated columns"
+    },
+    {
+     "title": "SUM, CALCULATE and FILTER"
+    },
+    {
+     "title": "Time intelligence: MTD, YTD, last week"
+    },
+    {
+     "title": "DIVIDE and percentages"
+    }
+   ]
+  },
+  {
+   "title": "Visuals",
+   "topics": [
+    {
+     "title": "Cards, bars, lines and tables"
+    },
+    {
+     "title": "Slicers and drill-through"
+    },
+    {
+     "title": "Dashboard layout and design"
+    }
+   ]
+  },
+  {
+   "title": "Share",
+   "topics": [
+    {
+     "title": "Publish to the Power BI service"
+    },
+    {
+     "title": "Scheduled refresh"
+    },
+    {
+     "title": "Project: a weekly KPI dashboard"
+    }
+   ]
+  }
+ ]
+}

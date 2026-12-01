@@ -39,6 +39,11 @@ jobs:
           for r in computer-science math data-science; do
             git clone -q --depth 1 https://github.com/ossu/$r ossu-$r
           done
+          # Microsoft open courses (MIT / CC0) - README only is needed; skip big files
+          for r in Web-Dev-For-Beginners ML-For-Beginners AI-For-Beginners Data-Science-For-Beginners generative-ai-for-beginners Security-101 IoT-For-Beginners xr-development-for-beginners; do
+            git clone -q --depth 1 --filter=blob:limit=200k https://github.com/microsoft/$r ms-$r
+          done
+          git clone -q --depth 1 https://github.com/jwasham/coding-interview-university coding-interview-university
           # roadmap.sh: names only (no file contents downloaded) - its license forbids reusing content
           git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/kamranahmedse/developer-roadmap roadmap-sh
 

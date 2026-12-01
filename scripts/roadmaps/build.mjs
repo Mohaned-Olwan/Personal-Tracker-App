@@ -94,10 +94,128 @@ function addTopic(sec, title, url, meta) {
 const OSSU = [
   { id: 'ossu-computer-science', dir: 'ossu-computer-science', repo: 'computer-science', title: 'Computer Science', field: 'Technology',
     description: 'A complete university-level computer science education using free online courses from MIT, Harvard, Princeton and others.', license: 'MIT' },
-  { id: 'ossu-math', dir: 'ossu-math', repo: 'math', title: 'Mathematics', field: 'Science',
+  { id: 'ossu-math', dir: 'ossu-math', repo: 'math', title: 'Mathematics', field: 'Science & Math',
     description: 'An undergraduate mathematics education from free courses: calculus, linear algebra, analysis, algebra and more.', license: 'MIT' },
-  { id: 'ossu-data-science', dir: 'ossu-data-science', repo: 'data-science', title: 'Data Science', field: 'Technology',
+  { id: 'ossu-data-science', dir: 'ossu-data-science', repo: 'data-science', title: 'Data Science', field: 'Data & AI',
     description: 'A full data science path: programming, statistics, databases, machine learning, all from free courses.', license: 'CC BY-SA 4.0' },
+];
+
+/* ---------------- Lesson tables (Microsoft "For Beginners" courses) ---------------- */
+const cellText = (x) => clean(String(x ?? '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/<[^>]+>/g, '').replace(/\*\*Learn:\*\*|\*\*Build:\*\*/g, ''));
+const firstLink = (x) => String(x ?? '').match(LINK);
+const absUrl = (repo, branch, u) => {
+  if (/^https?:/.test(u)) return u.split('?WT.')[0];
+  return `https://github.com/${repo}/blob/${branch}/${u.replace(/^\.?\//, '').split('?')[0]}`;
+};
+
+function parseLessonTables(readme, { repo, branch, cols }) {
+  const lines = readme.split(/\r?\n/);
+  const sections = [];
+  const pick = (header, regs) => {
+    for (const re of regs ?? []) {
+      const i = header.findIndex((h) => re.test(h));
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  let i = 0;
+  while (i < lines.length) {
+    if (!lines[i].trim().startsWith('|') || !lines[i + 1]?.trim().match(/^\|?\s*:?-+/)) {
+      i++;
+      continue;
+    }
+    const split = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((x) => x.trim());
+    const header = split(lines[i]).map((h) => cellText(h).toLowerCase());
+    const ti = pick(header, cols.title), gi = pick(header, cols.group), ni = pick(header, cols.note), ui = pick(header, cols.url);
+    i += 2;
+    if (ti < 0) continue;
+    let sec = null;
+    for (; i < lines.length && lines[i].trim().startsWith('|'); i++) {
+      const cells = split(lines[i]);
+      // AI-For-Beginners style section rows: "| IV | **Computer Vision** |"
+      if (cols.romanSections && /^[IVX]+$/.test(cells[0]) && /\*\*/.test(cells[1] ?? '')) {
+        sec = { id: slug(cellText(cells[1])), title: cellText(cells[1]), topics: [] };
+        sections.push(sec);
+        continue;
+      }
+      const title = cellText(cells[ti]);
+      if (!title || title === '-') continue;
+      const group = gi >= 0 ? cellText(cells[gi]) : cols.defaultSection ?? 'Lessons';
+      if (!sec || (gi >= 0 && sec.title !== group)) {
+        sec = sections.find((x) => x.title === group) ?? null;
+        if (!sec) {
+          sec = { id: slug(group) || `s${sections.length}`, title: group, topics: [] };
+          sections.push(sec);
+        }
+      }
+      const lk = firstLink(cells[ti]) ?? (ui >= 0 ? firstLink(cells[ui]) : null);
+      const t = { id: '', title, url: lk ? absUrl(repo, branch, lk[2]) : undefined };
+      const note = ni >= 0 ? cellText(cells[ni]) : '';
+      if (note && note !== '-') t.note = note.length > 160 ? note.slice(0, 157) + '…' : note;
+      addTopicObj(sec, t);
+    }
+  }
+  return sections.filter((x) => x.topics.length);
+}
+
+/* ---------------- Checklists under headings (Coding Interview University, XR course) ---------------- */
+function parseChecklist(readme, { repo, branch, start, stop, levels = [2, 3] }) {
+  const lines = readme.split(/\r?\n/);
+  const sections = [];
+  let on = !start, sec = null, parent = null;
+  for (const raw of lines) {
+    const h = raw.match(/^\s*(?:[-*]\s+)?(#{1,6})\s+(.*)$/); // also "- ### Arrays"
+    if (h) {
+      const title = cellText(h[2]);
+      if (start && start.test(title)) { on = true; continue; }
+      if (on && stop && stop.test(title)) { on = false; continue; }
+      if (!on || !levels.includes(h[1].length)) continue;
+      if (h[1].length === levels[0]) parent = title;
+      const full = h[1].length > levels[0] && parent ? `${parent}: ${title}` : title;
+      sec = { id: slug(full) || `s${sections.length}`, title: full, topics: [] };
+      sections.push(sec);
+      continue;
+    }
+    if (!on || !sec) continue;
+    const m = raw.match(/^(\s*)[-*]\s+(\[[ xX]\]\s+)?(.*)$/);
+    if (!m) continue;
+    const indent = m[1].replace(/\t/g, '    ').length;
+    m.splice(1, 1); // -> [full, checkbox, text]
+    if (!m[1] && !LINK.test(m[2])) continue; // checkbox items, or bullet links
+    sec.base ??= indent;
+    if (indent > sec.base) continue; // top-level items only (sub-steps stay in the source)
+    const lk = m[2].match(LINK);
+    const title = cellText(lk && m[2].trim().startsWith('[') ? lk[1] : m[2]).replace(/:$/, '');
+    if (!title || title.length < 3) continue;
+    addTopicObj(sec, { id: '', title: title.length > 140 ? title.slice(0, 137) + '…' : title, url: lk ? absUrl(repo, branch, lk[2]) : undefined });
+  }
+  for (const x of sections) delete x.base;
+  return sections.filter((x) => x.topics.length);
+}
+
+function addTopicObj(sec, t) {
+  let id = slug(t.title) || `t${sec.topics.length}`;
+  while (sec.topics.some((x) => x.id === id)) id += '-x';
+  t.id = id;
+  if (!t.url) delete t.url;
+  sec.topics.push(t);
+}
+
+const MS = (repo, title, field, description, cols, license = 'MIT') => ({ id: `ms-${slug(repo)}`, dir: `ms-${repo}`, repo: `microsoft/${repo}`, title, field, description, license, kind: 'table', cols });
+const STD = { title: [/^topic$/, /concepts taught/, /lesson link/], group: [/lesson grouping/, /project name/, /module name/], note: [/learning objectives/, /description/], url: [/linked lesson/, /lesson link/] };
+const EXTRA = [
+  MS('Web-Dev-For-Beginners', 'Web Development for Beginners', 'Technology', 'Build websites with HTML, CSS and JavaScript through small projects: a terrarium, a typing game, a browser extension, a space game and a banking app.', STD),
+  MS('ML-For-Beginners', 'Machine Learning for Beginners', 'Data & AI', 'Classic machine learning with Python and Scikit-learn: regression, classification, clustering, NLP, time series and reinforcement learning.', STD),
+  MS('AI-For-Beginners', 'Artificial Intelligence for Beginners', 'Data & AI', 'From symbolic AI to neural networks, computer vision and natural language processing, with hands-on notebooks.', { ...STD, romanSections: true, defaultSection: 'Getting started' }),
+  MS('Data-Science-For-Beginners', 'Data Science for Beginners', 'Data & AI', 'Learn to work with data: ethics, statistics, databases, Python, visualisation and the full data science lifecycle.', STD),
+  MS('generative-ai-for-beginners', 'Generative AI for Beginners', 'Data & AI', 'Build apps with large language models: prompt engineering, chat, search, image generation, agents and responsible AI.', STD),
+  MS('Security-101', 'Cybersecurity for Beginners', 'Technology', 'Security fundamentals: threats, risk, identity, networks, data protection, cloud security and security operations.', STD, 'CC0 1.0'),
+  MS('IoT-For-Beginners', 'Internet of Things for Beginners', 'Technology', 'Build connected devices from sensors to the cloud through farm, transport, manufacturing and retail projects.', STD),
+  { id: 'ms-xr-development-for-beginners', dir: 'ms-xr-development-for-beginners', repo: 'microsoft/xr-development-for-beginners', title: 'XR (AR/VR) Development for Beginners', field: 'Technology',
+    description: 'Learn augmented and virtual reality development with Unity: realities, spatial design, interactions, C# and a capstone app.', license: 'MIT', kind: 'checklist', opts: { levels: [2] } },
+  { id: 'coding-interview-university', dir: 'coding-interview-university', repo: 'jwasham/coding-interview-university', title: 'Coding Interview University', field: 'Technology',
+    description: 'A multi-month study plan to become a software engineer at a large company: data structures, algorithms, systems and interview practice.', license: 'CC BY-SA 4.0',
+    kind: 'checklist', opts: { start: /^let's get started$/i, stop: /^(final review|update your resume|find a job|interview process|be thinking of for when|have questions|additional books|optional extra|additional learning|supplemental|video series|computer science courses|algorithms implementation|papers|license)/i, levels: [2, 3] } },
 ];
 
 /* ---------------- roadmap.sh: names only, link out (license forbids reusing content) ---------------- */
@@ -120,8 +238,8 @@ function roadmapShEntries() {
   const out = execSync('git ls-tree -d --name-only HEAD roadmaps/', { cwd: dir }).toString().split('\n').filter(Boolean);
   return out.map((p) => p.replace(/^roadmaps\//, '')).filter((s) => /^[a-z0-9-]+$/.test(s)).map((s) => ({
     id: `roadmap-sh-${s}`, title: titleize(s), source: 'roadmap.sh', source_name: 'roadmap.sh', license: 'Link only',
-    url: `https://roadmap.sh/${s}`, kind: 'link', field: 'Technology', topics: 0,
-    description: `Interactive ${titleize(s)} roadmap on roadmap.sh. Opens on their site; track it in Kai as a goal.`,
+    url: `https://roadmap.sh/${s}`, kind: 'link', field: 'roadmap.sh', topics: 0,
+    description: `${titleize(s)} roadmap on roadmap.sh. Their license doesn't allow copying the topics, so it opens on their site.`,
   }));
 }
 
@@ -166,7 +284,26 @@ for (const o of OSSU) {
   }
 }
 
-// 3) roadmap.sh (link-outs)
+// 3) Microsoft courses + Coding Interview University
+for (const x of EXTRA) {
+  try {
+    const dir = path.join(SRC, x.dir);
+    const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: dir }).toString().trim();
+    const readme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8');
+    const sections = x.kind === 'table' ? parseLessonTables(readme, { repo: x.repo, branch, cols: x.cols }) : parseChecklist(readme, { repo: x.repo, branch, ...x.opts });
+    const n = sections.reduce((a, s) => a + s.topics.length, 0);
+    if (n < 5) throw new Error(`only ${n} topics parsed - format probably changed`);
+    write({
+      id: x.id, title: x.title, description: x.description, field: x.field, source: x.repo.startsWith('microsoft/') ? 'microsoft' : 'community',
+      source_name: x.repo.startsWith('microsoft/') ? 'Microsoft (open course)' : 'Coding Interview University (jwasham)',
+      license: x.license, url: `https://github.com/${x.repo}`, kind: 'path', sections,
+    });
+  } catch (e) {
+    errors.push(`${x.id}: ${e.message}`);
+  }
+}
+
+// 4) roadmap.sh (link-outs)
 try {
   catalog.push(...roadmapShEntries());
 } catch (e) {

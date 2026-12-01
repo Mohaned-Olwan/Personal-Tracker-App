@@ -1,0 +1,56 @@
+{
+ "id": "kai-economics",
+ "title": "Economics Fundamentals",
+ "field": "Science & Math",
+ "description": "Understand markets, prices, inflation and the news.",
+ "sections": [
+  {
+   "title": "Micro",
+   "topics": [
+    {
+     "title": "Scarcity and opportunity cost"
+    },
+    {
+     "title": "Supply and demand"
+    },
+    {
+     "title": "Elasticity"
+    },
+    {
+     "title": "Market structures and competition"
+    }
+   ]
+  },
+  {
+   "title": "Macro",
+   "topics": [
+    {
+     "title": "GDP and growth"
+    },
+    {
+     "title": "Inflation and its causes"
+    },
+    {
+     "title": "Unemployment"
+    },
+    {
+     "title": "Interest rates and central banks"
+    },
+    {
+     "title": "Exchange rates"
+    }
+   ]
+  },
+  {
+   "title": "Applied",
+   "topics": [
+    {
+     "title": "Read an economic news story critically"
+    },
+    {
+     "title": "Personal decisions through an economic lens"
+    }
+   ]
+  }
+ ]
+}

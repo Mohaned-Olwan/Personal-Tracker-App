@@ -1,0 +1,59 @@
+{
+ "id": "kai-strength-training",
+ "title": "Strength Training Basics",
+ "field": "Health",
+ "description": "Start lifting safely and keep progressing.",
+ "sections": [
+  {
+   "title": "Foundations",
+   "topics": [
+    {
+     "title": "Warm-up routine"
+    },
+    {
+     "title": "Squat technique"
+    },
+    {
+     "title": "Hinge (deadlift / RDL) technique"
+    },
+    {
+     "title": "Push: bench and overhead press"
+    },
+    {
+     "title": "Pull: rows and pull-ups"
+    }
+   ]
+  },
+  {
+   "title": "Programming",
+   "topics": [
+    {
+     "title": "Sets, reps and rest"
+    },
+    {
+     "title": "Progressive overload"
+    },
+    {
+     "title": "A 3-day full-body plan"
+    },
+    {
+     "title": "Deloads and recovery"
+    }
+   ]
+  },
+  {
+   "title": "Long term",
+   "topics": [
+    {
+     "title": "Track your lifts every session"
+    },
+    {
+     "title": "Move to an upper/lower split"
+    },
+    {
+     "title": "Avoid common injuries"
+    }
+   ]
+  }
+ ]
+}

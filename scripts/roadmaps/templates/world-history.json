@@ -1,0 +1,67 @@
+{
+ "id": "kai-world-history",
+ "title": "World History Overview",
+ "field": "Humanities",
+ "description": "The big story of humanity from early civilisations to today.",
+ "sections": [
+  {
+   "title": "Ancient",
+   "topics": [
+    {
+     "title": "Early civilisations: Mesopotamia, Egypt, Indus, China"
+    },
+    {
+     "title": "Greece and Rome"
+    },
+    {
+     "title": "Rise of major religions"
+    }
+   ]
+  },
+  {
+   "title": "Middle ages",
+   "topics": [
+    {
+     "title": "The Islamic Golden Age"
+    },
+    {
+     "title": "Medieval Europe"
+    },
+    {
+     "title": "The Mongol Empire"
+    },
+    {
+     "title": "African and Asian empires"
+    }
+   ]
+  },
+  {
+   "title": "Modern",
+   "topics": [
+    {
+     "title": "Renaissance and the Age of Exploration"
+    },
+    {
+     "title": "Scientific and Industrial Revolutions"
+    },
+    {
+     "title": "Colonialism and independence movements"
+    }
+   ]
+  },
+  {
+   "title": "20th century to now",
+   "topics": [
+    {
+     "title": "World War I and II"
+    },
+    {
+     "title": "The Cold War"
+    },
+    {
+     "title": "Globalisation and the digital age"
+    }
+   ]
+  }
+ ]
+}

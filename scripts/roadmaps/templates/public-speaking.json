@@ -1,0 +1,73 @@
+{
+ "id": "kai-public-speaking",
+ "title": "Public Speaking",
+ "field": "Communication",
+ "description": "Speak clearly and confidently in meetings, briefings and presentations.",
+ "sections": [
+  {
+   "title": "Foundations",
+   "topics": [
+    {
+     "title": "Know your one-sentence message before you speak"
+    },
+    {
+     "title": "Structure: point, reason, example, point"
+    },
+    {
+     "title": "Open strong and close with a clear ask"
+    },
+    {
+     "title": "Slow down: pace, pauses and breathing"
+    }
+   ]
+  },
+  {
+   "title": "Practice",
+   "topics": [
+    {
+     "title": "Record yourself for 2 minutes and review it"
+    },
+    {
+     "title": "Cut filler words (um, like, so)"
+    },
+    {
+     "title": "Practice eye contact and posture"
+    },
+    {
+     "title": "Rehearse out loud, not in your head"
+    }
+   ]
+  },
+  {
+   "title": "Real situations",
+   "topics": [
+    {
+     "title": "Run a 5-minute team huddle"
+    },
+    {
+     "title": "Present data without reading the slides"
+    },
+    {
+     "title": "Handle questions you can't answer"
+    },
+    {
+     "title": "Speak up first in a meeting"
+    }
+   ]
+  },
+  {
+   "title": "Level up",
+   "topics": [
+    {
+     "title": "Tell a short story to make a point"
+    },
+    {
+     "title": "Use voice: volume, emphasis, silence"
+    },
+    {
+     "title": "Give a 10-minute talk and ask for feedback"
+    }
+   ]
+  }
+ ]
+}

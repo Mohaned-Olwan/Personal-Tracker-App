@@ -1,0 +1,81 @@
+{
+ "id": "kai-wfm",
+ "title": "Contact Center Workforce Management",
+ "field": "Business",
+ "description": "Forecasting, scheduling and real-time management for contact centers.",
+ "sections": [
+  {
+   "title": "Basics",
+   "topics": [
+    {
+     "title": "Key metrics: AHT, service level, occupancy, shrinkage"
+    },
+    {
+     "title": "Erlang C and why it matters"
+    },
+    {
+     "title": "Roles: forecaster, scheduler, RTA, planner"
+    }
+   ]
+  },
+  {
+   "title": "Forecasting",
+   "topics": [
+    {
+     "title": "Volume forecasting from history"
+    },
+    {
+     "title": "Seasonality and intraday patterns"
+    },
+    {
+     "title": "Forecast accuracy and how to measure it"
+    }
+   ]
+  },
+  {
+   "title": "Capacity & scheduling",
+   "topics": [
+    {
+     "title": "Turn volume into required FTE"
+    },
+    {
+     "title": "Shrinkage planning"
+    },
+    {
+     "title": "Build shift patterns"
+    },
+    {
+     "title": "Breaks and lunch optimisation"
+    }
+   ]
+  },
+  {
+   "title": "Real-time",
+   "topics": [
+    {
+     "title": "Intraday monitoring and adherence"
+    },
+    {
+     "title": "Real-time actions when queues spike"
+    },
+    {
+     "title": "Reporting: daily, weekly, monthly"
+    }
+   ]
+  },
+  {
+   "title": "Advanced",
+   "topics": [
+    {
+     "title": "Long-term capacity planning"
+    },
+    {
+     "title": "What-if scenarios"
+    },
+    {
+     "title": "Automate reports with Excel/Power Query/Python"
+    }
+   ]
+  }
+ ]
+}
