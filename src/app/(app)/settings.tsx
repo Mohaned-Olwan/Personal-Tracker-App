@@ -26,7 +26,7 @@ import { DateField, fmt12, ListPicker, TimeField } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
 import { moduleOn, toggleableModules, type ModuleKey } from '@/lib/nav';
 import { TIMEZONES, tzLabel } from '@/lib/timezones';
-import { ACTIVITY, bmiCategory, calcBmi, calcBmr, calcTdee } from '@/lib/body';
+import { ACTIVITY, bmiCategory, calcBmi, calcBmr, calcTdee, waterGoal } from '@/lib/body';
 import { isValidYMD, prettyDate } from '@/lib/date';
 import { supabase } from '@/lib/supabase';
 import { THEME_ORDER, THEMES, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
@@ -66,7 +66,7 @@ export default function Settings() {
       {moduleOn(p, 'nutrition') ? <TargetsSection p={p} latestWeight={latestWeight} save={save} /> : null}
       <ProfileSection p={p} save={save} />
       <DaySection p={p} save={save} />
-      <RemindersSection p={p} save={save} />
+      <RemindersSection p={p} save={save} latestWeight={latestWeight} />
 
       <Card>
         <H2>Tracking</H2>
@@ -178,7 +178,7 @@ function GoalSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, 
       <H2>Your experience</H2>
       <ToggleRow
         label="Weight / training goal"
-        sub={p.fitness_goal ? 'Weight tracking, calorie targets and body coaching are on' : 'Off: Kai is a tracker for the rest of your life, without body stats'}
+        sub={p.fitness_goal !== false ? 'Weight tracking, calorie targets and body coaching are on' : 'Off: Kai is a tracker for the rest of your life, without body stats'}
         value={p.fitness_goal !== false}
         onChange={setFitness}
       />
@@ -423,7 +423,8 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
 }
 
 /* ---------------- Notifications ---------------- */
-function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
+function RemindersSection({ p, save, latestWeight }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void>; latestWeight: number | null }) {
+  const forYou = waterGoal(p.fitness_goal !== false ? latestWeight : null, p.gender, p.fitness_goal !== false ? p.activity_level : null);
   const c = useTheme();
   const [locBusy, setLocBusy] = useState(false);
   const times = [...(p.food_reminder_times ?? [])].sort();
@@ -469,7 +470,8 @@ function RemindersSection({ p, save }: { p: Profile; save: (patch: Partial<Profi
           <ToggleRow label="Water breaks" sub="Every few hours while you're awake" value={p.notif_water} onChange={(v) => save({ notif_water: v }, '')} />
           <Label>Daily water goal</Label>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            {[2000, 2500, 3000, 3500, 4000].map((ml) => (
+            <Chip label={`For you · ${forYou / 1000} L`} icon="sparkles" active={p.water_goal_ml === forYou} onPress={() => save({ water_goal_ml: forYou }, `Water goal ${forYou / 1000} L`)} />
+            {[2000, 2500, 3000, 3500, 4000].filter((ml) => ml !== forYou).map((ml) => (
               <Chip key={ml} label={`${ml / 1000} L`} active={p.water_goal_ml === ml} onPress={() => save({ water_goal_ml: ml }, `Water goal ${ml / 1000} L`)} />
             ))}
           </Row>

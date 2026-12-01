@@ -7,7 +7,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -92,16 +91,7 @@ export default function Coach() {
         keyboardShouldPersistTaps="handled"
       >
         {messages.length === 0 ? (
-          <View style={{ gap: 12, paddingTop: 8 }}>
-            <Row gap={12}>
-              <Ionicons name="sparkles" size={20} color={c.accent} />
-              <Text style={{ color: c.text, fontSize: 18, fontWeight: '600' }}>Hey{firstName ? ` ${firstName}` : ''}, I'm Kai.</Text>
-            </Row>
-            <Muted>
-              I'm your life coach. I can see what you log here: tasks, habits, health, money and more. I can plan your day,
-              find what's slipping and pick the one move that matters most. Ask me anything, or tap a prompt below.
-            </Muted>
-          </View>
+          <ChatBubble role="assistant" content={`Heyy${firstName ? ` ${firstName}` : ''}. I'm Kai, How can i help you today?`} />
         ) : (
           <Row style={{ justifyContent: 'flex-end' }}>
             <IconBtn name="trash-outline" onPress={clear} label="Clear chat" />

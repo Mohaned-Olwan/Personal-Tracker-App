@@ -33,3 +33,10 @@ export function calcTdee(bmr: number | null, activity?: Activity | null): number
   const f = ACTIVITY.find((a) => a.value === activity)?.factor;
   return bmr && f ? Math.round(bmr * f) : null;
 }
+
+/** Daily water target from body stats: ~35 ml per kg, more if active; a sensible default without a weight. */
+export function waterGoal(weightKg: number | null, gender: Gender | null, activity: Activity | null): number {
+  const base = weightKg ? weightKg * 35 : gender === 'female' ? 2000 : 2500;
+  const extra = activity === 'high' ? 500 : activity === 'medium' ? 250 : 0;
+  return Math.min(4500, Math.max(1500, Math.round((base + extra) / 250) * 250));
+}

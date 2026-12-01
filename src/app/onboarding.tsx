@@ -6,7 +6,7 @@ import { FadeIn } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import { Btn, Card, Check, Chip, Field, H1, H2, Label, Muted, num, Row, Screen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { ACTIVITY, bmiCategory, calcBmi } from '@/lib/body';
+import { ACTIVITY, bmiCategory, calcBmi, waterGoal } from '@/lib/body';
 import { addDays, isValidYMD, today } from '@/lib/date';
 import { toggleableModules, type ModuleKey } from '@/lib/nav';
 import { supabase } from '@/lib/supabase';
@@ -14,6 +14,7 @@ import { screenBg, tint, useTheme } from '@/lib/theme';
 import { RELIGIONS, type Activity, type Gender, type GoalType, type Profile, type Religion } from '@/lib/types';
 
 type Step = 1 | 2 | 3;
+
 const GOALS: { value: GoalType; label: string; desc: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { value: 'cut', label: 'Lose fat', desc: 'Get leaner, eat in a deficit', icon: 'trending-down' },
   { value: 'bulk', label: 'Build muscle', desc: 'Lean bulk, small surplus', icon: 'trending-up' },
@@ -56,9 +57,8 @@ export default function Onboarding() {
 
   // Modules that apply to this person (Cycle for women, Prayers for Muslims)
   const draft = useMemo(() => ({ gender, religion, hidden_tabs: [] }) as unknown as Profile, [gender, religion]);
-  // Kai, Insights, Notifications and To do are always on; the picker is only for what you track
-  const ALWAYS: ModuleKey[] = ['coach', 'insights', 'notifications', 'tasks'];
-  const modules = toggleableModules(draft).filter((m) => !ALWAYS.includes(m.key!));
+  // Kai, Insights and Notifications are always on (not listed); To do is on by default and can be switched off in Settings
+  const modules = toggleableModules(draft).filter((m) => m.key !== 'tasks');
   // Sensible starting picks from step 2; the user can change them
   const suggestedHidden = (): Set<ModuleKey> => {
     const h = new Set<ModuleKey>();
@@ -112,6 +112,7 @@ export default function Onboarding() {
         target_date: fitness && tw ? targetDate : null,
         bmi: fitness ? bmi : null,
         hidden_tabs: [...(hidden ?? suggestedHidden())],
+        ...((hidden ?? suggestedHidden()).has('water') ? {} : { water_goal_ml: waterGoal(fitness && w ? w : null, gender, fitness ? activity : null) }),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo',
         updated_at: new Date().toISOString(),
       };
@@ -275,8 +276,8 @@ export default function Onboarding() {
                 <Pressable onPress={() => setGym(!gym)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <Check checked={gym} onPress={() => setGym(!gym)} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.text, fontWeight: '500' }}>I still want to log workouts and sleep</Text>
-                    <Muted>Keeps the Training & Sleep tab</Muted>
+                    <Text style={{ color: c.text, fontWeight: '500' }}>I still want to log workouts</Text>
+                    <Muted>Keeps the Training tab. Sleep has its own tab</Muted>
                   </View>
                 </Pressable>
               </Card>

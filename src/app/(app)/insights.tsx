@@ -136,7 +136,7 @@ export default function Insights() {
     const a = avgLogged(water);
     if (a) notes.push({ good: a * 1000 >= (p.water_goal_ml ?? 2500) * 0.9, text: `Water: ${a.toFixed(1)} L/day on logged days (goal ${((p.water_goal_ml ?? 2500) / 1000).toFixed(1)} L)` });
   }
-  if (on('training')) {
+  if (on('sleep')) {
     const a = avgLogged(sleep);
     if (a) notes.push({ good: a >= 7, text: `Sleep averaged ${a.toFixed(1)} h${a < 7 ? ', under the 7 h line' : ''}` });
   }
@@ -225,13 +225,15 @@ export default function Insights() {
         </Card>
       ) : null}
 
+      {on('sleep') ? (
+        <Card>
+          <H2>Sleep</H2>
+          <AreaChart points={sleep.map((v) => v || null)} color="#818CF8" goal={7.5} format={(v) => `${v.toFixed(1)}h`} labels={[prettyDate(days[0]), 'today']} />
+          {trend(avgLogged(sleep), avgLogged(sleepPrev), ' h')}
+        </Card>
+      ) : null}
       {on('training') ? (
         <>
-          <Card>
-            <H2>Sleep</H2>
-            <AreaChart points={sleep.map((v) => v || null)} color="#818CF8" goal={7.5} format={(v) => `${v.toFixed(1)}h`} labels={[prettyDate(days[0]), 'today']} />
-            {trend(avgLogged(sleep), avgLogged(sleepPrev), ' h')}
-          </Card>
           <Card>
             <H2>Training volume</H2>
             <Muted>{trainDays} training days · {fmtCompact(sum(vol, (x) => x))} kg moved</Muted>

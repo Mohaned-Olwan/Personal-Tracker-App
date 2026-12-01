@@ -227,9 +227,9 @@ export default function Home() {
       <Tile key="tasks" icon="checkbox" color="#A78BFA" title="To do" onPress={() => go('/tasks')}
         value={`${d.tasks.length}`} sub={doNow ? `${doNow} do-now · ${dueToday} due` : `${dueToday} due today`} />,
     );
-  if (on('training'))
+  if (on('sleep'))
     tiles.push(
-      <Tile key="sleep" icon="bed" color="#818CF8" title="Sleep" onPress={() => go('/training')}
+      <Tile key="sleep" icon="bed" color="#818CF8" title="Sleep" onPress={() => go('/sleep')}
         value={d.sleepLast ? `${d.sleepLast.hours.toFixed(1)} h` : '—'} sub={d.sleepLast ? `last logged ${prettyDate(d.sleepLast.date)}` : 'log last night'} />,
     );
   if (on('body'))
@@ -280,7 +280,7 @@ export default function Home() {
           {on('meds') && dosesDue.length > dosesTaken ? <Quick icon="medkit-outline" label="Take meds" onPress={() => go('/meds')} /> : null}
           {on('tasks') ? <Quick icon="add-circle-outline" label="Add task" onPress={() => go('/tasks')} /> : null}
           {on('body') ? <Quick icon="scale-outline" label="Weigh in" onPress={() => go('/body')} /> : null}
-          {on('training') ? <Quick icon="moon-outline" label="Log sleep" onPress={() => go('/training')} /> : null}
+          {on('sleep') ? <Quick icon="moon-outline" label="Log sleep" onPress={() => go('/sleep')} /> : null}
           {on('notes') ? <Quick icon="create-outline" label="Note" onPress={() => go('/notes')} /> : null}
         </ScrollView>
       </FadeIn>
