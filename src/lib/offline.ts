@@ -179,6 +179,9 @@ export function onDataChanged(fn: (table: string) => void) {
   return () => changeListeners.delete(fn);
 }
 const emitChange = (table: string) => changeListeners.forEach((f) => f(table));
+/** Bumped on every local save, per table: a server read that started before the save is out of date. */
+const writeGen = new Map<string, number>();
+const genOf = (t: string) => writeGen.get(t) ?? 0;
 
 /* ---------- a save that failed for good (e.g. rejected by the server): tell the user once ---------- */
 let onDropped: ((what: string) => void) | null = null;
@@ -409,6 +412,7 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
     }
     if (status.online) {
       if (queue.length) await flushQueue(); // send waiting changes first so the server answer includes them
+      const gen = genOf(table);
       const t = withTimeout(12_000, init0?.signal);
       try {
         const res = await realFetch(input, { ...init0, signal: t.signal });
@@ -416,6 +420,12 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
         setStatus({ online: true });
         if (method === 'GET' && res.ok) {
           const text = await res.text();
+          if (genOf(table) !== gen) {
+            // saved meanwhile: answer from the saved copy + pending changes instead of this older server answer
+            const saved = await readEntry(key);
+            const rows = overlay(table, params, asRows(saved?.body ?? text));
+            return respond(object ? rows[0] ?? null : rows, { object });
+          }
           writeEntry(key, { body: text, range: res.headers.get('content-range'), at: Date.now() });
           if (!queue.length) return new Response(text, { status: res.status, headers: res.headers });
           const rows = overlay(table, params, asRows(text));
@@ -464,6 +474,7 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
 
   // queue it and answer as if it was saved (online: sent right after, in the background)
   const op: Op = { id: uuid(), method, url, headers, body, at: Date.now() };
+  writeGen.set(table, genOf(table) + 1);
   queue.push(op);
   await saveQueue();
   emitChange(table);
@@ -497,12 +508,16 @@ async function revalidate(key: string, url: string, init0: RequestInit | undefin
   inflight.add(key);
   try {
     if (queue.length) await flushQueue();
+    const table = tableOf(url);
+    const gen = genOf(table);
     const headers = init0?.headers ? hdrs(init0.headers) : await authHeaders(accept);
     const t = withTimeout(15_000);
     const res = await realFetch(url, { method: 'GET', headers, signal: t.signal });
     t.done();
     if (!res.ok) return;
     const text = await res.text();
+    // a save happened while this read was on its way, or is still waiting: this answer is already old
+    if (genOf(table) !== gen || queue.some((o) => tableOf(o.url) === table)) return;
     const old = await readEntry(key);
     await writeEntry(key, { body: text, range: res.headers.get('content-range'), at: Date.now() });
     if (old?.body !== text) emitChange(tableOf(url));

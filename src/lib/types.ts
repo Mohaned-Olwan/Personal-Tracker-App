@@ -177,6 +177,9 @@ export type TrainingSet = {
   reps: number;
   created_at: string;
   exercise_id?: string | null;
+  /** timed exercises (cardio, planks) */
+  duration_min?: number | null;
+  distance_km?: number | null;
 };
 
 export type SleepRow = {

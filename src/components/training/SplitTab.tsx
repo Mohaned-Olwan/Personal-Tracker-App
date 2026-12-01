@@ -129,7 +129,7 @@ export function SplitTab({ split, onChange, recent }: { split: Split | null; onC
                           value={e.reps ?? ''}
                           onChangeText={(v) => editDay(d.id, { exercises: d.exercises.map((x, y) => (y === k ? { ...x, reps: v } : x)) })}
                           onEndEditing={() => save(split)}
-                          placeholder="reps"
+                          placeholder={e.timed ? 'time' : 'reps'}
                           placeholderTextColor={c.muted}
                           style={{ width: 58, color: c.text, backgroundColor: c.input, borderRadius: 8, borderWidth: 1, borderColor: c.border, paddingVertical: 6, textAlign: 'center' }}
                         />
@@ -177,7 +177,7 @@ export function SplitTab({ split, onChange, recent }: { split: Split | null; onC
         recent={recent}
         onPick={(x) => {
           const d = split.days.find((y) => y.id === pickFor);
-          if (d) setDay(d.id, { exercises: [...d.exercises, { ...x, sets: 3, reps: '8-12' }] });
+          if (d) setDay(d.id, { exercises: [...d.exercises, x.timed ? { ...x, sets: 1, reps: '20 min', timed: true } : { ...x, sets: 3, reps: '8-12' }] });
           setPickFor(null);
           toast(`Added ${x.name}`, { icon: 'add-circle' });
         }}

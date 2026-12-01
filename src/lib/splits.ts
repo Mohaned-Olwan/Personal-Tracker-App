@@ -1,6 +1,10 @@
 import type { ExRow } from './exercises';
 
-export type SplitExercise = { id?: string; name: string; sets?: number; reps?: string };
+/** `timed`: logged as minutes (and distance), not weight × reps. `reps` then holds the target, e.g. "20 min". */
+export type SplitExercise = { id?: string; name: string; sets?: number; reps?: string; timed?: boolean };
+/** Exercises you do for time rather than reps. */
+export const isTimedName = (n: string) =>
+  /\b(run|running|jog|walk|walking|treadmill|cycl|bike|biking|elliptical|stair|step ?mill|rowing machine|row erg|swim|jump rope|skipping|hiit|cardio|plank|hold|wall sit|dead hang|farmer'?s? (walk|carry)|sprint|battle rope)/i.test(n);
 export type SplitDay = { id: string; name: string; rest?: boolean; exercises: SplitExercise[] };
 export type Split = {
   id: string;
@@ -9,6 +13,8 @@ export type Split = {
   is_active: boolean;
   last_day_id: string | null;
   last_day_date: string | null;
+  /** swaps for one date only: { date: { originalName: { id, name, timed } } } */
+  swaps?: Record<string, Record<string, SplitExercise>> | null;
 };
 
 export const dayId = () => Math.random().toString(36).slice(2, 9);
@@ -68,7 +74,9 @@ export function fromTemplate(t: Tpl, rows: ExRow[] | null): SplitDay[] {
     rest: d.rest,
     exercises: (d.ex ?? []).flatMap((n) => {
       const r = byName.get(n.toLowerCase());
-      return r ? [{ id: r[0], name: r[1], sets: 3, reps: '8-12' }] : [{ name: n, sets: 3, reps: '8-12' }];
+      const timed = isTimedName(n) || r?.[3] === 'cardio';
+      const base = timed ? { sets: n.toLowerCase().includes('plank') ? 3 : 1, reps: n.toLowerCase().includes('plank') ? '30-60 sec' : '20 min', timed: true } : { sets: 3, reps: '8-12' };
+      return r ? [{ id: r[0], name: r[1], ...base }] : [{ name: n, ...base }];
     }),
   }));
 }

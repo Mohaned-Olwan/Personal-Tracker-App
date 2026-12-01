@@ -83,6 +83,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const title = titleFor(pathname);
   const net = useNetStatus();
+  // online saves sync in the background; only mention them if they're still waiting after a few seconds
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!net.pending) return setStuck(false);
+    const t = setTimeout(() => setStuck(true), 6000);
+    return () => clearTimeout(t);
+  }, [net.pending]);
   const banner = !net.online ? (
     <View style={[styles.banner, { backgroundColor: c.cardAlt, borderColor: c.border }]}>
       <Ionicons name="cloud-offline-outline" size={16} color={c.warn} />
@@ -94,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Text>
       </Text>
     </View>
-  ) : net.pending ? (
+  ) : stuck ? (
     <View style={[styles.banner, { backgroundColor: c.cardAlt, borderColor: c.border }]}>
       <Ionicons name="sync-outline" size={16} color={c.muted} />
       <Text style={{ color: c.muted, fontSize: 13, flex: 1 }}>

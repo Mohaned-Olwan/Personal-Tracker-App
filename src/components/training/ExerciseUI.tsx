@@ -7,6 +7,7 @@ import { Btn, Chip, Field, Muted, Row } from '@/components/ui';
 import { BODY_PARTS, cap, EQUIPMENT, fetchExercise, searchExercises, useExerciseIndex, type ExRow, type Exercise } from '@/lib/exercises';
 import { openLink } from '@/lib/learning';
 import { tint, useTheme } from '@/lib/theme';
+import { isTimedName } from '@/lib/splits';
 
 const BLUE = '#818CF8';
 
@@ -185,13 +186,13 @@ export function ExerciseBrowser({ onPick, pickLabel, header }: { onPick: (r: ExR
 }
 
 /** Full-screen picker: choose from the library, or keep a custom name. */
-export function ExercisePicker({ visible, onClose, onPick, recent }: { visible: boolean; onClose: () => void; onPick: (x: { id?: string; name: string }) => void; recent?: string[] }) {
+export function ExercisePicker({ visible, onClose, onPick, recent }: { visible: boolean; onClose: () => void; onPick: (x: { id?: string; name: string; timed?: boolean }) => void; recent?: string[] }) {
   const [custom, setCustom] = useState('');
   return (
     <Sheet visible={visible} onClose={onClose} title="Pick an exercise">
       <ExerciseBrowser
         pickLabel="Add"
-        onPick={(r) => onPick({ id: r[0], name: r[1] })}
+        onPick={(r) => onPick({ id: r[0], name: r[1], timed: r[3] === 'cardio' || isTimedName(r[1]) || undefined })}
         header={
           <View style={{ gap: 10 }}>
             {recent?.length ? (
