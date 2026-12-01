@@ -35,8 +35,10 @@ export function FadeIn({
   distance?: number;
 }) {
   const i = useStaggerIndex();
-  const v = useRef(new Animated.Value(0)).current;
+  const still = delay == null && i > 6; // long lists: only the first screenful animates
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
   useEffect(() => {
+    if (still) return;
     Animated.timing(v, {
       toValue: 1,
       duration: 360,
@@ -44,7 +46,8 @@ export function FadeIn({
       easing: EASE,
       useNativeDriver: native,
     }).start();
-  }, [v, i, delay]);
+  }, [v, i, delay, still]);
+  if (still) return <View style={style}>{children}</View>;
   return (
     <Animated.View
       style={[
@@ -59,23 +62,36 @@ export function FadeIn({
 
 /* ---------- count-up numbers ---------- */
 
-export function useCountUp(target: number, duration = 700): number {
-  const [n, setN] = useState(0);
-  const from = useRef(0);
+/**
+ * Tweens a number when it changes. On first render it shows the value at once: animating every number and
+ * ring while a screen mounts re-rendered them each frame and made the APK stutter.
+ * Updates are capped at ~30 per second for the same reason.
+ */
+export function useCountUp(target: number, duration = 500): number {
+  const [n, setN] = useState(target);
+  const from = useRef(target);
   useEffect(() => {
-    const start = Date.now();
     const a = from.current;
+    if (a === target) return;
+    const start = Date.now();
     let raf = 0;
+    let last = 0;
     const tick = () => {
-      const t = Math.min(1, (Date.now() - start) / duration);
-      const e = 1 - Math.pow(1 - t, 3);
-      const val = a + (target - a) * e;
-      setN(val);
+      const now = Date.now();
+      const t = Math.min(1, (now - start) / duration);
+      if (t >= 1 || now - last >= 33) {
+        last = now;
+        const e = 1 - Math.pow(1 - t, 3);
+        setN(a + (target - a) * e);
+      }
       if (t < 1) raf = requestAnimationFrame(tick);
       else from.current = target;
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = target;
+    };
   }, [target, duration]);
   return n;
 }

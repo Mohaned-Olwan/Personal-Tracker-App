@@ -136,7 +136,7 @@ function Glass({ pct }: { pct: number }) {
   const v = useRef(new Animated.Value(0)).current;
   const wave = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(v, { toValue: pct, duration: 800, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, pct)), duration: 800, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
   }, [pct, v]);
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(wave, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
@@ -146,7 +146,7 @@ function Glass({ pct }: { pct: number }) {
   const H = 170;
   return (
     <View style={{ width: 120, height: H, borderRadius: 24, borderWidth: 3, borderColor: tint(BLUE, 0.5), overflow: 'hidden', backgroundColor: c.cardAlt, justifyContent: 'flex-end' }}>
-      <Animated.View style={{ height: v.interpolate({ inputRange: [0, 1], outputRange: [0, H - 6] }), backgroundColor: tint(BLUE, 0.85) }}>
+      <Animated.View style={{ height: H - 6, backgroundColor: tint(BLUE, 0.85), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [H - 6, 0] }) }] }}>
         <Animated.View
           style={{
             position: 'absolute', top: -10, left: -60, opacity: pct > 0 ? 1 : 0, width: 240, height: 24, borderRadius: 12, backgroundColor: tint(BLUE, 0.85),

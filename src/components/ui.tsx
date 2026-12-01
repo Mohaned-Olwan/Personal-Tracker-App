@@ -465,13 +465,10 @@ export function Progress({
 function AnimatedFill({ pct, color }: { pct: number; color: string }) {
   const v = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => {
-    Animated.timing(v, { toValue: pct, duration: 500, easing: EASE, useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: Math.max(0, Math.min(1, pct)), duration: 500, easing: EASE, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [pct, v]);
-  return (
-    <Animated.View
-      style={[styles.fill, { backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
-    />
-  );
+  // transform (native thread) instead of width (layout every frame)
+  return <Animated.View style={[styles.fill, { width: '100%', backgroundColor: color, transformOrigin: 'left', transform: [{ scaleX: v }] }]} />;
 }
 
 export function Stat({

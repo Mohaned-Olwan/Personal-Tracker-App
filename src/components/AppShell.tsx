@@ -254,25 +254,9 @@ function SidebarContent({
   );
 }
 
-/** Each time the page changes, the new page fades and rises in. */
-function PageTransition({ id, children }: { id: string; children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(1)).current;
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    v.setValue(0);
-    Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [id, v]);
-  return (
-    <Animated.View
-      style={{ flex: 1, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}
-    >
-      {children}
-    </Animated.View>
-  );
+/** Page wrapper. The entrance is done by the cards inside (FadeIn), so the page itself doesn't animate. */
+function PageTransition({ children }: { id: string; children: React.ReactNode }) {
+  return <View style={{ flex: 1 }}>{children}</View>;
 }
 
 /** Three-line menu glyph with a shorter middle bar. */
