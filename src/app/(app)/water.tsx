@@ -5,6 +5,8 @@ import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native'
 import { BarChart } from '@/components/charts';
 import { CountUp, tap, toast } from '@/components/motion';
 import { fmt12 } from '@/components/pickers';
+import { SettingsSheet, WithGear } from '@/components/SettingsSheet';
+import { WaterSettings } from '@/components/ScreenSettings';
 import { Btn, Card, DateStepper, Divider, Field, H2, IconBtn, Muted, notify, num, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { lastNDays, today, weekday } from '@/lib/date';
@@ -23,6 +25,7 @@ export default function Water() {
   const [date, setDate] = useState(today());
   const [logs, setLogs] = useState<WaterLog[]>([]);
   const [custom, setCustom] = useState('');
+  const [gear, setGear] = useState(false);
   const goal = profile?.water_goal_ml ?? 2500;
   const days = lastNDays(14);
 
@@ -70,7 +73,12 @@ export default function Water() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <DateStepper date={date} onChange={setDate} />
+      <WithGear onGear={() => setGear(true)}>
+        <DateStepper date={date} onChange={setDate} />
+      </WithGear>
+      <SettingsSheet visible={gear} onClose={() => setGear(false)} title="Water settings">
+        <WaterSettings />
+      </SettingsSheet>
 
       <Card style={{ alignItems: 'center', gap: 16 }}>
         <Glass pct={pct} />
@@ -125,7 +133,6 @@ export default function Water() {
         <BarChart data={week} color={BLUE} goal={goal / 1000} format={(v) => `${v.toFixed(1)} L`} />
       </Card>
 
-      <Btn title={`Goal ${(goal / 1000).toFixed(1)} L · reminders every ${Math.round((profile?.water_interval_min ?? 120) / 60 * 10) / 10} h`} variant="ghost" icon="settings-outline" onPress={() => router.push('/settings')} />
     </Screen>
   );
 }

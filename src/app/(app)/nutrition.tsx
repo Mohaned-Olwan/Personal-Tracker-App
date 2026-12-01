@@ -1,3 +1,4 @@
+import { WithGear } from '@/components/SettingsSheet';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -185,7 +186,9 @@ export default function Nutrition() {
   const remaining = calT - tot.cal;
   return (
     <Screen refreshing={refreshing} onRefresh={reload}>
-      <DateStepper date={date} onChange={setDate} />
+      <WithGear onGear={() => router.push('/goal-coach' as never)} label="Adjust goals">
+        <DateStepper date={date} onChange={setDate} />
+      </WithGear>
 
       <Card>
         {/* MFP formula: Goal − Food = Remaining */}
@@ -212,9 +215,6 @@ export default function Nutrition() {
         <Progress label="Protein" value={tot.p} max={proT} unit="g" color={c.info} />
         <Row style={{ justifyContent: 'space-between' }}>
           <Muted>Logging streak · {streak} day{streak === 1 ? '' : 's'}</Muted>
-          <Pressable onPress={() => router.push('/goal-coach' as never)}>
-            <Text style={{ color: c.accent, fontWeight: '500', fontSize: 13 }}>Adjust goals</Text>
-          </Pressable>
         </Row>
       </Card>
 

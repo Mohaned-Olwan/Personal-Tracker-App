@@ -163,10 +163,7 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
         <Field value={paste} onChangeText={setPaste} placeholder="e.g. Your card **1234 was charged EGP 250.00 at TALABAT" multiline />
         <Btn title="Read it" icon="sparkles-outline" variant="ghost" onPress={sendPaste} disabled={busy || !paste.trim()} />
       </Card>
-      <Row style={{ justifyContent: 'center' }} gap={24}>
-        <Pressable onPress={reload}><Muted>Refresh</Muted></Pressable>
-        {profile?.sms_enabled ? <Pressable onPress={() => setShowSetup(!showSetup)}><Muted>{showSetup ? 'Hide setup' : 'Bank SMS setup'}</Muted></Pressable> : null}
-      </Row>
+      <Pressable onPress={reload}><Muted style={{ textAlign: 'center' }}>Refresh</Muted></Pressable>
     </>
   );
 }

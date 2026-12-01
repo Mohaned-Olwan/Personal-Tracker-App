@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { AreaChart, BarChart, ProgressRing } from '@/components/charts';
+import { InsightsStartSettings } from '@/components/ScreenSettings';
+import { SettingsSheet, WithGear } from '@/components/SettingsSheet';
 import { Card, H2, Muted, Row, Screen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { addDays, diffDays, lastNDays, prettyDate, toYMD, today, weekday } from '@/lib/date';
@@ -23,6 +25,7 @@ export default function Insights() {
   const { profile, session } = useAuth();
   const p = profile!;
   const [range, setRange] = useState<Range>(30);
+  const [gear, setGear] = useState(false);
   // Insights only count data from this date: the user's choice, or the day they signed up.
   const start = p.insights_start_date ?? (session?.user.created_at ? toYMD(new Date(session.user.created_at)) : '2000-01-01');
   const n = range || Math.min(366, Math.max(1, diffDays(today(), start) + 1));
@@ -155,21 +158,25 @@ export default function Insights() {
 
   return (
     <Screen>
-      <Segmented<string>
-        value={String(range)}
-        onChange={(v) => setRange(Number(v) as Range)}
-        options={[
-          { value: '7', label: '7 days' },
-          { value: '30', label: '30 days' },
-          { value: '90', label: '90 days' },
-          { value: '0', label: 'All' },
-        ]}
-      />
+      <WithGear onGear={() => setGear(true)}>
+        <Segmented<string>
+          value={String(range)}
+          onChange={(v) => setRange(Number(v) as Range)}
+          options={[
+            { value: '7', label: '7 days' },
+            { value: '30', label: '30 days' },
+            { value: '90', label: '90 days' },
+            { value: '0', label: 'All' },
+          ]}
+        />
+      </WithGear>
+      <SettingsSheet visible={gear} onClose={() => setGear(false)} title="Insights settings">
+        <InsightsStartSettings />
+      </SettingsSheet>
       <Row gap={6}>
         <Muted style={{ flex: 1 }}>
           Counting from {prettyDate(start)}{p.insights_start_date ? '' : ' (when you joined)'}{days.length < n ? ` · ${days.length} ${days.length === 1 ? 'day' : 'days'} so far` : ''}
         </Muted>
-        <Text onPress={() => router.push('/settings' as never)} style={{ color: c.accent, fontWeight: '600', fontSize: 13 }}>Change</Text>
       </Row>
 
       {notes.length ? (

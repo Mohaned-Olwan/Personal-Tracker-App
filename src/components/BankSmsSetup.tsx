@@ -15,7 +15,6 @@ import { tint, useTheme } from '@/lib/theme';
 const URL_KEY = 'kai.sms.url';
 const isAndroidWeb = Platform.OS === 'web' && typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
 const APK = 'https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/download/apk-latest/Kai.apk';
-const APK_SMS = 'https://github.com/Mohaned-Olwan/Personal-Tracker-App/releases/download/apk-latest/Kai-SMS.apk';
 
 async function copy(text: string) {
   try {
@@ -63,7 +62,7 @@ export function BankSmsSetup({ compact = false }: { compact?: boolean }) {
         </View>
         <Switch value={on} onValueChange={setOn} trackColor={{ true: c.accent, false: c.cardAlt }} thumbColor={c.dark ? '#fff' : undefined} />
       </Row>
-      {on ? (smsReadable ? <AndroidSetup /> : Platform.OS === 'android' ? <AndroidLite /> : isAndroidWeb ? <AndroidWeb /> : <IphoneSetup />) : null}
+      {on ? (smsReadable ? <AndroidSetup /> : isAndroidWeb ? <AndroidWeb /> : <IphoneSetup />) : null}
       {on && !compact ? (
         <Muted style={{ fontSize: 12 }}>
           Privacy: the full message is never saved. Kai keeps only the amount, merchant, date and a short masked preview. OTPs and promotions are skipped.
@@ -192,24 +191,11 @@ function ImportProgress({ p }: { p: { done: number; total: number; days: number 
   );
 }
 
-/** Kai.apk (no SMS permission, installs everywhere): point to Kai-SMS.apk. */
-function AndroidLite() {
-  return (
-    <View style={{ gap: 8 }}>
-      <Muted>
-        This version of Kai doesn't read SMS, so it installs on every phone. To read bank messages automatically, install Kai-SMS.apk over it:
-        your data stays. Some phones (like Honor) block apps that read SMS; there, paste bank messages in Money → To review instead.
-      </Muted>
-      <Btn title="Download Kai-SMS.apk" icon="logo-android" onPress={() => Linking.openURL(APK_SMS)} />
-    </View>
-  );
-}
-
 function AndroidWeb() {
   return (
     <View style={{ gap: 8 }}>
       <Muted>Browsers can't read SMS. Install the Kai Android app to read your bank messages automatically. Until then, you can paste messages in Money → To review.</Muted>
-      <Btn title="Download the Android app (with SMS)" icon="logo-android" onPress={() => Linking.openURL(APK_SMS)} />
+      <Btn title="Download the Android app" icon="logo-android" onPress={() => Linking.openURL(APK)} />
     </View>
   );
 }

@@ -25,11 +25,12 @@ export function WalletPicker({ wallets, value, onChange, allowNone = true }: { w
   );
 }
 
-export function WalletManager({ wallets, onChanged }: { wallets: Wallet[]; onChanged: () => void }) {
+export function WalletManager({ wallets, onChanged, startNew }: { wallets: Wallet[]; onChanged: () => void; startNew?: boolean }) {
   const c = useTheme();
-  const [editing, setEditing] = useState<Partial<Wallet> | null>(null);
+  const fresh = (n: number): Partial<Wallet> => ({ name: '', color: WALLET_COLORS[n % WALLET_COLORS.length], sms_rules: [] });
+  const [editing, setEditing] = useState<Partial<Wallet> | null>(startNew ? fresh(0) : null);
 
-  if (editing) return <WalletEditor w={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />;
+  if (editing) return <WalletEditor bare={startNew} w={editing} onClose={() => (startNew ? onChanged() : setEditing(null))} onSaved={() => { setEditing(null); onChanged(); }} />;
 
   return (
     <View style={{ gap: 8 }}>
@@ -46,12 +47,12 @@ export function WalletManager({ wallets, onChanged }: { wallets: Wallet[]; onCha
           <Ionicons name="chevron-forward" size={16} color={c.muted} />
         </Pressable>
       ))}
-      <Btn small variant="ghost" icon="add" title="New wallet" onPress={() => setEditing({ name: '', color: WALLET_COLORS[wallets.length % WALLET_COLORS.length], sms_rules: [] })} />
+      <Btn small variant="ghost" icon="add" title="New wallet" onPress={() => setEditing(fresh(wallets.length))} />
     </View>
   );
 }
 
-function WalletEditor({ w, onClose, onSaved }: { w: Partial<Wallet>; onClose: () => void; onSaved: () => void }) {
+function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClose: () => void; onSaved: () => void; bare?: boolean }) {
   const c = useTheme();
   const { profile, session } = useAuth();
   const [name, setName] = useState(w.name ?? '');
@@ -96,10 +97,12 @@ function WalletEditor({ w, onClose, onSaved }: { w: Partial<Wallet>; onClose: ()
 
   return (
     <View style={{ gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Text style={{ color: c.text, fontWeight: '600' }}>{w.id ? 'Edit wallet' : 'New wallet'}</Text>
-        <Btn small variant="ghost" title="Cancel" onPress={onClose} />
-      </Row>
+      {bare ? null : (
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Text style={{ color: c.text, fontWeight: '600' }}>{w.id ? 'Edit wallet' : 'New wallet'}</Text>
+          <Btn small variant="ghost" title="Cancel" onPress={onClose} />
+        </Row>
+      )}
       <Field label="Name" value={name} onChangeText={setName} placeholder="Spending, Savings, Business…" />
       <Row gap={10}>
         {WALLET_COLORS.map((col) => (

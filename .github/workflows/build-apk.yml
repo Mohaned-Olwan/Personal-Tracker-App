@@ -54,48 +54,28 @@ jobs:
         env:
           CI: 1
 
-      # 1) Kai-SMS.apk: full app, reads bank SMS (some phones' security, e.g. Honor, refuses sideloaded SMS apps)
-      - name: Assemble release APK (with Bank SMS)
+      - name: Assemble release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
-      - name: Collect SMS APK
+      - name: Collect APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk out/Kai-SMS.apk
-
-      # 2) Kai.apk: same app without the SMS module/permissions, so it installs on every phone.
-      #    Same package + signing key, so either one updates the other and keeps the user's data.
-      - name: Remove the SMS native module
-        run: rm -rf modules/kai-sms/android modules/kai-sms/expo-module.config.json
-
-      - name: Generate native Android project (no SMS)
-        run: npx expo prebuild --platform android --clean --no-install
-        env:
-          CI: 1
-
-      - name: Assemble release APK (no SMS)
-        working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
-
-      - name: Collect APKs
-        run: |
           cp android/app/build/outputs/apk/release/app-release.apk out/Kai.apk
           cp out/Kai.apk out/PersonalTracker.apk   # keeps the old download link working
-          unzip -p out/Kai.apk AndroidManifest.xml | grep -c -a "S.M.S\|SMS" || true
           ls -lh out
 
       - uses: actions/upload-artifact@v4
         with:
           name: Kai-apk
-          path: out/*.apk
+          path: out/Kai.apk
 
       - name: Publish to release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest out/Kai.apk out/Kai-SMS.apk out/PersonalTracker.apk \
+          gh release create apk-latest out/Kai.apk out/PersonalTracker.apk \
             --title "Kai: The Personal Tracker (build ${{ github.run_number }})" \
-            --notes "Built from ${{ github.sha }}. Kai.apk installs on any Android 7+ phone. Kai-SMS.apk adds automatic bank SMS reading (some phones block sideloaded apps that read SMS; use Kai.apk there). Both use the same data, and either one updates the other." \
+            --notes "Built from ${{ github.sha }}. Install: download Kai.apk on your Android phone, allow 'Install unknown apps', open it." \
             --latest

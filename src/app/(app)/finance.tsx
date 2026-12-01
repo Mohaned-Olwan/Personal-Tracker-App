@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { chooseAsync } from '@/components/ChoiceHost';
+import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { MoneyInbox } from '@/components/MoneyInbox';
+import { SettingsSheet, WithGear } from '@/components/SettingsSheet';
 import { WalletDot, WalletManager, WalletPicker } from '@/components/WalletManager';
 import { loadWallets, type Wallet } from '@/lib/wallets';
 import { toast } from '@/components/motion';
@@ -50,32 +52,48 @@ const short = (ymd: string) => new Date(ymd + 'T12:00:00').toLocaleDateString('e
 type Tab = 'money' | 'inbox' | 'debts';
 
 export default function FinanceScreen() {
-  const { profile } = useAuth();
+  const { profile, updateProfile } = useAuth();
   const [tab, setTab] = useState<Tab>('money');
   const [inboxCount, setInboxCount] = useState(0);
+  const [sheet, setSheet] = useState<null | 'settings' | 'newWallet'>(null);
+  const [version, setVersion] = useState(0); // bumps after settings change, so lists reload
+  const bump = () => setVersion((v) => v + 1);
   useLoader(async () => {
     const { count } = await supabase.from('money_inbox').select('id', { count: 'exact', head: true }).in('status', ['pending', 'unparsed']);
     setInboxCount(count ?? 0);
   }, []);
   return (
     <Screen>
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'money', label: 'Entries' },
-          { value: 'inbox', label: inboxCount ? `To review · ${inboxCount}` : profile?.sms_enabled ? 'To review' : 'From SMS' },
-          { value: 'debts', label: 'Debts' },
-        ]}
-      />
-      {tab === 'money' ? <Finance /> : tab === 'inbox' ? <MoneyInbox onChanged={setInboxCount} /> : <Debts />}
+      <WithGear onGear={() => setSheet('settings')}>
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'money', label: 'Entries' },
+            { value: 'inbox', label: inboxCount ? `To review · ${inboxCount}` : profile?.sms_enabled ? 'To review' : 'From SMS' },
+            { value: 'debts', label: 'Debts' },
+          ]}
+        />
+      </WithGear>
+      {tab === 'money' ? <Finance key={version} onAddWallet={() => setSheet('newWallet')} /> : tab === 'inbox' ? <MoneyInbox key={version} onChanged={setInboxCount} /> : <Debts />}
+      <SettingsSheet visible={!!sheet} onClose={() => { setSheet(null); bump(); }} title={sheet === 'newWallet' ? 'New wallet' : 'Money settings'}>
+        {sheet ? (
+          <MoneySettings
+            startNewWallet={sheet === 'newWallet'}
+            onWalletSaved={sheet === 'newWallet' ? () => { setSheet(null); bump(); } : undefined}
+            monthStart={profile?.money_month_start ?? 1}
+            setMonthStart={(n) => updateProfile({ money_month_start: n }).catch((e) => notify('Could not save', e?.message))}
+            onDeleted={bump}
+          />
+        ) : null}
+      </SettingsSheet>
     </Screen>
   );
 }
 
-function Finance() {
+function Finance({ onAddWallet }: { onAddWallet: () => void }) {
   const c = useTheme();
-  const { session, profile, updateProfile } = useAuth();
+  const { session, profile } = useAuth();
   const monthStart = profile?.money_month_start ?? 1;
   const fm = fiscalMonth(monthStart);
   const [period, setPeriod] = useState<Period>('month');
@@ -149,13 +167,12 @@ function Finance() {
 
   return (
     <>
-      {wallets.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          <Chip label="All wallets" active={wf === 'all'} onPress={() => setWf('all')} />
-          {wallets.map((w) => <Chip key={w.id} label={w.name} active={wf === w.id} onPress={() => { setWf(w.id); if (!editing) setFormWallet(w.id); }} />)}
-          {rows.some((r) => !r.wallet_id) ? <Chip label="No wallet" active={wf === 'none'} onPress={() => setWf('none')} /> : null}
-        </ScrollView>
-      ) : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {wallets.length ? <Chip label="All wallets" active={wf === 'all'} onPress={() => setWf('all')} /> : null}
+        {wallets.map((w) => <Chip key={w.id} label={w.name} active={wf === w.id} onPress={() => { setWf(w.id); if (!editing) setFormWallet(w.id); }} />)}
+        {wallets.length && rows.some((r) => !r.wallet_id) ? <Chip label="No wallet" active={wf === 'none'} onPress={() => setWf('none')} /> : null}
+        <Chip label={wallets.length ? 'Wallet' : 'Add wallet'} icon="add" onPress={onAddWallet} />
+      </ScrollView>
       <Segmented<Period>
         value={period}
         onChange={setPeriod}
@@ -214,27 +231,24 @@ function Finance() {
           </View>
         ))}
       </Card>
-      <MoneyManage
-        monthStart={monthStart}
-        setMonthStart={(n) => updateProfile({ money_month_start: n }).catch((e) => notify('Could not save', e?.message))}
-        onDeleted={reload}
-        wallets={wallets}
-        onWallets={() => loadWallets().then(setWallets)}
-      />
       <Btn title="Refresh" variant="ghost" icon="refresh" onPress={reload} />
     </>
   );
 }
 
-/* ---------------- Money month + bulk delete ---------------- */
-function MoneyManage({ monthStart, setMonthStart, onDeleted, wallets, onWallets }: { monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void; wallets: Wallet[]; onWallets: () => void }) {
+/* ---------------- Money settings (gear sheet): wallets, money month, bulk delete, bank SMS ---------------- */
+function MoneySettings({ monthStart, setMonthStart, onDeleted, startNewWallet, onWalletSaved }: {
+  monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void; startNewWallet?: boolean; onWalletSaved?: () => void;
+}) {
   const c = useTheme();
   const { session } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fm = fiscalMonth(monthStart);
+  useLoader(async () => setWallets(await loadWallets()), []);
+  const walletsChanged = () => (onWalletSaved ? onWalletSaved() : loadWallets().then(setWallets));
 
   const del = async (all: boolean) => {
     if (!all && (!from || !to)) return notify('Pick both dates first');
@@ -258,46 +272,41 @@ function MoneyManage({ monthStart, setMonthStart, onDeleted, wallets, onWallets 
     onDeleted();
   };
 
+  if (startNewWallet) return <WalletManager wallets={wallets} onChanged={walletsChanged} startNew />;
   return (
-    <Card>
-      <Pressable onPress={() => setOpen(!open)}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <H2>Money settings</H2>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={c.muted} />
+    <>
+      <Card>
+        <H2>Wallets</H2>
+        <WalletManager wallets={wallets} onChanged={walletsChanged} />
+      </Card>
+      <Card>
+        <H2>Your money month</H2>
+        <Muted>Start your month on payday so "This month" matches your salary cycle.</Muted>
+        <Row style={{ justifyContent: 'center' }} gap={20}>
+          <IconBtn name="remove-circle-outline" size={30} color={c.text} onPress={() => monthStart > 1 && setMonthStart(monthStart - 1)} label="Earlier day" />
+          <View style={{ minWidth: 150, alignItems: 'center' }}>
+            <Text style={{ color: c.text, fontSize: 22, fontWeight: '600' }}>Starts on the {ord(monthStart)}</Text>
+            <Muted>{short(fm.start)} – {short(fm.end)}</Muted>
+          </View>
+          <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => monthStart < 28 && setMonthStart(monthStart + 1)} label="Later day" />
         </Row>
-      </Pressable>
-      {open ? (
-        <>
-          <Text style={{ color: c.text, fontWeight: '600' }}>Wallets</Text>
-          <WalletManager wallets={wallets} onChanged={onWallets} />
-          <Divider />
-          <Text style={{ color: c.text, fontWeight: '600' }}>Your money month</Text>
-          <Muted>Start your month on payday so "This month" matches your salary cycle.</Muted>
-          <Row style={{ justifyContent: 'center' }} gap={20}>
-            <IconBtn name="remove-circle-outline" size={30} color={c.text} onPress={() => monthStart > 1 && setMonthStart(monthStart - 1)} label="Earlier day" />
-            <View style={{ minWidth: 150, alignItems: 'center' }}>
-              <Text style={{ color: c.text, fontSize: 22, fontWeight: '600' }}>Starts on the {ord(monthStart)}</Text>
-              <Muted>{short(fm.start)} – {short(fm.end)}</Muted>
-            </View>
-            <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => monthStart < 28 && setMonthStart(monthStart + 1)} label="Later day" />
-          </Row>
-          {monthStart !== 1 ? <Btn small variant="ghost" title="Back to calendar month (1st)" onPress={() => setMonthStart(1)} /> : null}
-
-          <Divider />
-          <Text style={{ color: c.text, fontWeight: '600' }}>Delete entries</Text>
-          <Row gap={8}>
-            <View style={{ flex: 1 }}><DateField label="From" value={from} onChange={setFrom} /></View>
-            <View style={{ flex: 1 }}><DateField label="To" value={to} onChange={setTo} /></View>
-          </Row>
-          <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            <Btn small variant="ghost" title="This money month" onPress={() => { setFrom(fm.start); setTo(fm.end); }} />
-            <Btn small variant="ghost" title="Last money month" onPress={() => { const p = fiscalMonth(monthStart, addDays(fm.start, -1)); setFrom(p.start); setTo(p.end); }} />
-          </Row>
-          <Btn title="Delete entries in this range" icon="trash-outline" variant="danger" onPress={() => del(false)} disabled={busy || !from || !to} />
-          <Btn small title="Delete ALL money entries" variant="ghost" onPress={() => del(true)} disabled={busy} />
-        </>
-      ) : null}
-    </Card>
+        {monthStart !== 1 ? <Btn small variant="ghost" title="Back to calendar month (1st)" onPress={() => setMonthStart(1)} /> : null}
+      </Card>
+      <Card>
+        <H2>Delete entries</H2>
+        <Row gap={8}>
+          <View style={{ flex: 1 }}><DateField label="From" value={from} onChange={setFrom} /></View>
+          <View style={{ flex: 1 }}><DateField label="To" value={to} onChange={setTo} /></View>
+        </Row>
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          <Btn small variant="ghost" title="This money month" onPress={() => { setFrom(fm.start); setTo(fm.end); }} />
+          <Btn small variant="ghost" title="Last money month" onPress={() => { const p = fiscalMonth(monthStart, addDays(fm.start, -1)); setFrom(p.start); setTo(p.end); }} />
+        </Row>
+        <Btn title="Delete entries in this range" icon="trash-outline" variant="danger" onPress={() => del(false)} disabled={busy || !from || !to} />
+        <Btn small title="Delete ALL money entries" variant="ghost" onPress={() => del(true)} disabled={busy} />
+      </Card>
+      <BankSmsSetup />
+    </>
   );
 }
 
