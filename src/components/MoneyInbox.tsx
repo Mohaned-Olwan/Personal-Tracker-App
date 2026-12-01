@@ -1,14 +1,15 @@
 // Money → "To review": transactions read from bank SMS. Nothing is added to income/spending until the user taps Add.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { WalletPicker } from '@/components/WalletManager';
 import { loadWallets, walletsFor, type Wallet } from '@/lib/wallets';
 import { toast } from '@/components/motion';
-import { Btn, Card, Empty, Field, H2, IconBtn, Muted, notify, num, Row, Segmented } from '@/components/ui';
+import { Btn, Card, Chip, Empty, Field, H2, IconBtn, Muted, notify, num, Row, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { toYMD, prettyDate } from '@/lib/date';
+import { rateOn, round2 } from '@/lib/fx';
 import { uuid } from '@/lib/offline';
 import { sendPasted, smsReadable, syncSms } from '@/lib/sms';
 import { fmtMoney } from '@/lib/stats';
@@ -17,16 +18,22 @@ import { tint, useTheme } from '@/lib/theme';
 import type { MoneyInbox as Item } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
-const noteOf = (i: Item, merchant?: string) => {
+const noteOf = (i: Item, base = 'EGP', merchant?: string) => {
   const m = (merchant ?? i.merchant ?? i.sender ?? '').trim();
-  const cur = i.currency && i.currency !== 'EGP' ? ` (${i.currency})` : '';
+  const cur = i.currency && i.currency !== base && i.amount ? ` (${i.currency} ${fmtMoney(Number(i.amount))})` : '';
   return `${m || 'Bank SMS'}${cur}`;
 };
+const isForeign = (i: Item, base: string) => !!i.currency && i.currency !== base && !!i.amount;
+
+type Fx = { orig_amount: number; orig_currency: string; fx_rate: number | null };
+type AddOpts = { amount: number; direction: 'in' | 'out'; note: string; fx?: Fx };
 
 export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => void }) {
   const c = useTheme();
   const { session, profile } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
+  const base = profile?.currency ?? 'EGP';
+  const [wf, setWf] = useState<string>('all'); // wallet filter
   const [syncing, setSyncing] = useState(false);
   const [paste, setPaste] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,15 +77,16 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
   };
   const ambiguous = (i: Item) => walletsFor(i.sender, i.card, wallets).length > 1;
 
-  const add = async (i: Item, o?: { amount: number; direction: 'in' | 'out'; note: string }, walletId?: string | null) => {
+  const add = async (i: Item, o?: AddOpts, walletId?: string | null) => {
     const amount = o?.amount ?? Number(i.amount ?? 0);
     const direction = o?.direction ?? i.direction;
     if (!amount || !direction) return notify('Enter the amount and choose money in or out');
     const id = uuid();
     const { error } = await supabase.from('finance').insert({
       id, user_id: session!.user.id, log_date: toYMD(new Date(i.occurred_at)),
-      income: direction === 'in' ? amount : 0, expenses: direction === 'out' ? amount : 0, note: o?.note ?? noteOf(i),
+      income: direction === 'in' ? amount : 0, expenses: direction === 'out' ? amount : 0, note: o?.note ?? noteOf(i, base),
       wallet_id: walletId !== undefined ? walletId : autoWallet(i),
+      ...(o?.fx ?? {}),
     });
     if (error) return notify('Could not add', error.message);
     await supabase.from('money_inbox').update({ status: 'added', finance_id: id, wallet_id: walletId !== undefined ? walletId : autoWallet(i) }).eq('id', i.id);
@@ -93,9 +101,9 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
 
   /** Adds every readable item at once: the list clears right away and saving happens in the background. */
   const addAll = () => {
-    // messages that match more than one wallet stay here until the user picks one
-    const ready = (items ?? []).filter((i) => i.status === 'pending' && i.amount && i.direction && !ambiguous(i));
-    const waiting = (items ?? []).filter((i) => i.status === 'pending' && i.amount && i.direction && ambiguous(i)).length;
+    // only what the wallet filter shows; messages that match more than one wallet wait for a choice
+    const ready = shown.filter((i) => i.status === 'pending' && i.amount && i.direction && !ambiguous(i));
+    const waiting = shown.filter((i) => i.status === 'pending' && i.amount && i.direction && ambiguous(i)).length;
     if (!ready.length) return notify('Pick a wallet first', 'These messages match more than one wallet. Choose one on each.');
     const ids = new Set(ready.map((i) => i.id));
     setItems((xs) => {
@@ -105,22 +113,41 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
     });
     toast(`Adding ${ready.length} entries in the background${waiting ? `. ${waiting} need a wallet` : ''}`, { icon: 'cloud-upload' });
     (async () => {
-      let done = 0;
+      let done = 0, noRate = 0;
       try {
-        for (let k = 0; k < ready.length; k += 200) {
-          const part = ready.slice(k, k + 200);
-          const rows = part.map((i) => ({
-            id: uuid(), user_id: session!.user.id, log_date: toYMD(new Date(i.occurred_at)),
-            income: i.direction === 'in' ? Number(i.amount) : 0, expenses: i.direction === 'out' ? Number(i.amount) : 0, note: noteOf(i),
-            wallet_id: autoWallet(i),
-          }));
-          const { error: e1 } = await supabase.from('finance').insert(rows);
+        // other currencies are converted to the main one at that day's rate (default); no rate = stays for review
+        const prepared: { i: Item; row: Record<string, unknown> }[] = [];
+        for (const i of ready) {
+          let amount = Number(i.amount), fx: Fx | undefined;
+          if (isForeign(i, base)) {
+            try {
+              const r = await rateOn(i.currency!, base, toYMD(new Date(i.occurred_at)));
+              fx = { orig_amount: amount, orig_currency: i.currency!, fx_rate: r };
+              amount = round2(amount * r);
+            } catch {
+              noRate++;
+              continue;
+            }
+          }
+          prepared.push({
+            i,
+            row: {
+              id: uuid(), user_id: session!.user.id, log_date: toYMD(new Date(i.occurred_at)),
+              income: i.direction === 'in' ? amount : 0, expenses: i.direction === 'out' ? amount : 0, note: noteOf(i, base),
+              wallet_id: autoWallet(i), ...(fx ?? {}),
+            },
+          });
+        }
+        for (let k = 0; k < prepared.length; k += 200) {
+          const part = prepared.slice(k, k + 200);
+          const { error: e1 } = await supabase.from('finance').insert(part.map((p) => p.row));
           if (e1) throw e1;
-          const { error: e2 } = await supabase.from('money_inbox').upsert(part.map((i, n) => ({ ...i, status: 'added', finance_id: rows[n].id, wallet_id: rows[n].wallet_id })), { onConflict: 'id' });
+          const { error: e2 } = await supabase.from('money_inbox').upsert(part.map((p) => ({ ...p.i, status: 'added', finance_id: p.row.id, wallet_id: p.row.wallet_id })), { onConflict: 'id' });
           if (e2) throw e2;
           done += part.length;
         }
-        toast(`Added ${done} entries to Money`, { icon: 'checkmark-done' });
+        toast(`Added ${done} entries to Money${noRate ? `. ${noRate} need an exchange rate, check To review` : ''}`, { icon: 'checkmark-done' });
+        if (noRate) load().catch(() => {});
       } catch (e: any) {
         notify(done ? `Added ${done} of ${ready.length}` : 'Add all failed', `${e?.message ?? e}. The rest are back in To review.`);
         load().catch(() => {});
@@ -144,18 +171,29 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
     }
   };
 
-  const pending = (items ?? []).filter((i) => i.status === 'pending' && i.amount && i.direction && !ambiguous(i));
+  const matchIds = (i: Item) => walletsFor(i.sender, i.card, wallets).map((w) => w.id);
+  const shown = (items ?? []).filter((i) => (wf === 'all' ? true : wf === 'none' ? !matchIds(i).length : matchIds(i).includes(wf)));
+  const pending = shown.filter((i) => i.status === 'pending' && i.amount && i.direction && !ambiguous(i));
+  const countFor = (k: string) => (items ?? []).filter((i) => (k === 'none' ? !matchIds(i).length : matchIds(i).includes(k))).length;
 
   return (
     <>
       {showSetup || !profile?.sms_enabled ? <BankSmsSetup compact /> : null}
 
       {syncing ? <Muted>Checking new bank messages…</Muted> : null}
+      {wallets.length && items?.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip label={`All · ${items.length}`} active={wf === 'all'} onPress={() => setWf('all')} />
+          {wallets.map((w) => <Chip key={w.id} label={`${w.name} · ${countFor(w.id)}`} active={wf === w.id} onPress={() => setWf(w.id)} />)}
+          {countFor('none') ? <Chip label={`No wallet · ${countFor('none')}`} active={wf === 'none'} onPress={() => setWf('none')} /> : null}
+        </ScrollView>
+      ) : null}
       {items && !items.length ? <Empty text="Nothing to review. New bank messages will show up here" icon="checkmark-done-outline" /> : null}
+      {items?.length && !shown.length ? <Empty text="Nothing to review in this wallet" icon="checkmark-done-outline" /> : null}
       {pending.length > 1 ? <Btn title={`Add all ${pending.length}`} icon="checkmark-done" onPress={addAll} disabled={busy} /> : null}
 
-      {(items ?? []).slice(0, limit).map((i) => <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} wallets={wallets} />)}
-      {(items?.length ?? 0) > limit ? <Btn variant="ghost" title={`Show ${Math.min(30, items!.length - limit)} more (${items!.length - limit} left)`} onPress={() => setLimit(limit + 30)} /> : null}
+      {shown.slice(0, limit).map((i) => <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} wallets={wallets} base={base} />)}
+      {shown.length > limit ? <Btn variant="ghost" title={`Show ${Math.min(30, shown.length - limit)} more (${shown.length - limit} left)`} onPress={() => setLimit(limit + 30)} /> : null}
 
       <Card>
         <H2>Paste a bank message</H2>
@@ -168,12 +206,29 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
   );
 }
 
-function InboxCard({ i, onAdd, onDismiss, wallets }: {
-  i: Item; wallets: Wallet[];
-  onAdd: (i: Item, o?: { amount: number; direction: 'in' | 'out'; note: string }, walletId?: string | null) => Promise<void>;
+function InboxCard({ i, onAdd, onDismiss, wallets, base }: {
+  i: Item; wallets: Wallet[]; base: string;
+  onAdd: (i: Item, o?: AddOpts, walletId?: string | null) => Promise<void>;
   onDismiss: (i: Item) => void;
 }) {
   const c = useTheme();
+  // another currency: convert to the main one (default on) at that day's rate, or type your own amount
+  const foreign = isForeign(i, base);
+  const day = toYMD(new Date(i.occurred_at));
+  const [convert, setConvert] = useState(true);
+  const [rate, setRate] = useState<number | null>(null);
+  const [rateErr, setRateErr] = useState(false);
+  const [conv, setConv] = useState('');
+  const [custom, setCustom] = useState(false);
+  React.useEffect(() => {
+    if (!foreign) return;
+    let live = true;
+    rateOn(i.currency!, base, day)
+      .then((r) => { if (live) { setRate(r); setConv((v) => (custom && v ? v : String(round2(Number(i.amount) * r)))); } })
+      .catch(() => live && setRateErr(true));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foreign, base, day]);
   const matches = walletsFor(i.sender, i.card, wallets);
   const [wallet, setWallet] = useState<string | null>(matches.length === 1 ? matches[0].id : null);
   const needPick = matches.length > 1 && !wallet;
@@ -181,13 +236,24 @@ function InboxCard({ i, onAdd, onDismiss, wallets }: {
     if (matches.length === 1) setWallet(matches[0].id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wallets.length]);
-  const addIt = (o?: { amount: number; direction: 'in' | 'out'; note: string }) =>
-    needPick ? notify('Which wallet?', `This message matches ${matches.map((m) => m.name).join(' and ')}. Pick one.`) : onAdd(i, o, wallets.length ? wallet : undefined);
+  const addIt = (o?: AddOpts) => {
+    if (needPick) return notify('Which wallet?', `This message matches ${matches.map((m) => m.name).join(' and ')}. Pick one.`);
+    let opts = o;
+    if (foreign) {
+      const orig = o?.amount ?? Number(i.amount);
+      if (convert) {
+        const v = num(conv);
+        if (!v) return notify(rateErr ? 'Type the amount' : 'Getting the rate…', rateErr ? `Couldn't get the ${i.currency} rate. Type how much it was in ${base}.` : 'One second, then tap Add again.');
+        opts = { amount: v, direction: o?.direction ?? i.direction!, note: o?.note ?? noteOf(i, base), fx: { orig_amount: orig, orig_currency: i.currency!, fx_rate: round2((v / orig) * 10000) / 10000 } };
+      } else opts = { amount: orig, direction: o?.direction ?? i.direction!, note: o?.note ?? noteOf(i, base) };
+    }
+    return onAdd(i, opts, wallets.length ? wallet : undefined);
+  };
   const unread = i.status === 'unparsed' || !i.amount || !i.direction;
   const [edit, setEdit] = useState(unread);
   const [amount, setAmount] = useState(i.amount ? String(i.amount) : '');
   const [dir, setDir] = useState<'in' | 'out'>(i.direction ?? 'out');
-  const [note, setNote] = useState(noteOf(i));
+  const [note, setNote] = useState(noteOf(i, base));
   const [open, setOpen] = useState(false);
   const col = (i.direction ?? dir) === 'in' ? c.accent : c.danger;
 
@@ -218,6 +284,27 @@ function InboxCard({ i, onAdd, onDismiss, wallets }: {
           <WalletPicker wallets={matches.length > 1 ? matches : wallets} value={wallet} onChange={setWallet} allowNone={matches.length <= 1} />
         </View>
       ) : null}
+      {foreign && !unread ? (
+        <View style={{ gap: 8, backgroundColor: c.cardAlt, borderRadius: 12, padding: 12 }}>
+          <Row gap={12}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontWeight: '500' }}>Convert to {base}</Text>
+              <Muted style={{ fontSize: 12 }}>{convert ? 'Adds the converted amount' : `Adds ${fmtMoney(Number(i.amount))} as it is`}</Muted>
+            </View>
+            <Switch value={convert} onValueChange={setConvert} trackColor={{ true: c.accent, false: c.card }} thumbColor={c.dark ? '#fff' : undefined} />
+          </Row>
+          {convert ? (
+            <>
+              <Field value={conv} onChangeText={(v) => { setConv(v); setCustom(true); }} placeholder={rateErr ? `Amount in ${base}` : 'Getting the rate…'} keyboardType="decimal-pad" />
+              <Muted style={{ fontSize: 12 }}>
+                {rate
+                  ? `1 ${i.currency} = ${rate.toFixed(rate < 1 ? 4 : 2)} ${base} on ${prettyDate(day)}${custom ? ' · your amount' : ''}`
+                  : rateErr ? `Couldn't get the rate. Type how much it was in ${base}` : 'Getting the rate for that day…'}
+              </Muted>
+            </>
+          ) : null}
+        </View>
+      ) : null}
       {edit ? (
         <>
           <Segmented<'in' | 'out'> value={dir} onChange={setDir} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} />
@@ -226,7 +313,7 @@ function InboxCard({ i, onAdd, onDismiss, wallets }: {
             <Field containerStyle={{ flex: 2 }} value={note} onChangeText={setNote} placeholder="Note" />
           </Row>
           <Row gap={8}>
-            <Btn small title="Add" icon="add" style={{ flex: 1 }} onPress={() => addIt({ amount: num(amount), direction: dir, note: note.trim() || noteOf(i) })} />
+            <Btn small title="Add" icon="add" style={{ flex: 1 }} onPress={() => addIt({ amount: num(amount), direction: dir, note: note.trim() || noteOf(i, base) })} />
             <Btn small title="Dismiss" variant="ghost" style={{ flex: 1 }} onPress={() => onDismiss(i)} />
           </Row>
         </>

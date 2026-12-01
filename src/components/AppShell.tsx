@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { GuidedTour, useTourSpot } from './GuidedTour';
 import { useCoachUnread } from '@/lib/coachStore';
 import { useNetStatus } from '@/lib/offline';
+import { EASE } from './motion';
 import { useSmsAutoSync } from '@/lib/sms';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
 import { screenBg, solid, useTheme } from '@/lib/theme';
@@ -42,15 +43,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current; // 0 closed -> 1 open
 
+  const [moving, setMoving] = useState(false); // while the drawer slides, the page is drawn from a cached texture
   const animate = useCallback(
-    (to: 0 | 1) => {
+    (to: 0 | 1, done?: () => void) => {
       if (to === 1) setOpen(true);
+      setMoving(true);
       Animated.timing(progress, {
         toValue: to,
-        duration: to ? 320 : 220,
-        easing: to ? Easing.out(Easing.exp) : Easing.in(Easing.cubic),
+        duration: to ? 280 : 200,
+        easing: EASE,
         useNativeDriver: Platform.OS !== 'web',
-      }).start(({ finished }) => finished && to === 0 && setOpen(false));
+      }).start(({ finished }) => {
+        setMoving(false);
+        if (finished && to === 0) setOpen(false);
+        done?.();
+      });
     },
     [progress],
   );
@@ -71,9 +78,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
+  // Close the drawer first, then switch screens: mounting a new screen while the drawer animates made both stutter.
   const go = (item: NavItem) => {
-    if (item.path !== pathname) router.navigate(item.path as never);
-    else if (!wide) animate(0);
+    if (wide) {
+      if (item.path !== pathname) router.navigate(item.path as never);
+      return;
+    }
+    if (item.path === pathname) return animate(0);
+    animate(0, () => router.navigate(item.path as never));
   };
 
   const title = titleFor(pathname);
@@ -155,6 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <View style={{ flex: 1, backgroundColor: screenBg(c) }}>
       <Animated.View
+        renderToHardwareTextureAndroid={moving}
         style={{ flex: 1, transform: [{ translateX: contentShift }, { scale: contentScale }] }}
       >
         {topBar}
@@ -169,6 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Pressable style={{ flex: 1 }} onPress={() => animate(0)} accessibilityLabel="Close menu" />
           </Animated.View>
           <Animated.View
+            renderToHardwareTextureAndroid={moving}
             style={[
               styles.panel,
               { width: PANEL_W, backgroundColor: solid(c), borderColor: c.border, transform: [{ translateX }] },

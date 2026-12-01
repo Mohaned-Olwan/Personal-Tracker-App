@@ -35,21 +35,28 @@ export function FadeIn({
   distance?: number;
 }) {
   const i = useStaggerIndex();
-  const still = delay == null && i > 6; // long lists: only the first screenful animates
+  const still = delay == null && i > 4; // long lists: only the first screenful animates
   const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const [moving, setMoving] = useState(!still);
   useEffect(() => {
     if (still) return;
-    Animated.timing(v, {
-      toValue: 1,
-      duration: 360,
-      delay: delay ?? Math.min(i, 6) * 50,
-      easing: EASE,
-      useNativeDriver: native,
-    }).start();
+    // start on the next frame, after the screen has mounted, so the first frames aren't dropped
+    const raf = requestAnimationFrame(() =>
+      Animated.timing(v, {
+        toValue: 1,
+        duration: 280,
+        delay: delay ?? Math.min(i, 4) * 40,
+        easing: EASE,
+        useNativeDriver: native,
+      }).start(() => setMoving(false)),
+    );
+    return () => cancelAnimationFrame(raf);
   }, [v, i, delay, still]);
   if (still) return <View style={style}>{children}</View>;
   return (
     <Animated.View
+      // fading a card with children: draw it once as a texture instead of re-compositing every frame (Android)
+      renderToHardwareTextureAndroid={moving}
       style={[
         style,
         { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }] },

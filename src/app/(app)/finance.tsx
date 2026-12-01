@@ -7,6 +7,7 @@ import { MoneyInbox } from '@/components/MoneyInbox';
 import { SettingsSheet, WithGear } from '@/components/SettingsSheet';
 import { WalletDot, WalletManager, WalletPicker } from '@/components/WalletManager';
 import { loadWallets, type Wallet } from '@/lib/wallets';
+import { CURRENCIES } from '@/lib/fx';
 import { toast } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import {
@@ -183,7 +184,9 @@ function Finance({ onAddWallet }: { onAddWallet: () => void }) {
           { value: 'all', label: 'All' },
         ]}
       />
-      {period === 'month' ? <Muted>Money month: {short(fm.start)} – {short(fm.end)}{monthStart === 1 ? '' : ` (starts on the ${ord(monthStart)})`}</Muted> : null}
+      <Muted>
+        {period === 'month' ? `Money month: ${short(fm.start)} – ${short(fm.end)}${monthStart === 1 ? '' : ` (starts on the ${ord(monthStart)})`} · ` : ''}Amounts in {profile?.currency ?? 'EGP'}
+      </Muted>
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Income" value={fmtMoney(totalIn)} icon="arrow-down-circle-outline" tone="good" />
         <Stat label="Expenses" value={fmtMoney(totalOut)} icon="arrow-up-circle-outline" tone="bad" />
@@ -241,7 +244,7 @@ function MoneySettings({ monthStart, setMonthStart, onDeleted, startNewWallet, o
   monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void; startNewWallet?: boolean; onWalletSaved?: () => void;
 }) {
   const c = useTheme();
-  const { session } = useAuth();
+  const { session, profile, updateProfile } = useAuth();
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
@@ -273,8 +276,18 @@ function MoneySettings({ monthStart, setMonthStart, onDeleted, startNewWallet, o
   };
 
   if (startNewWallet) return <WalletManager wallets={wallets} onChanged={walletsChanged} startNew />;
+  const cur = profile?.currency ?? 'EGP';
   return (
     <>
+      <Card>
+        <H2>Main currency</H2>
+        <Muted>Totals are in this currency. Bank messages in another currency are converted at that day's rate, and you can change the amount before adding.</Muted>
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          {CURRENCIES.map((k) => (
+            <Chip key={k} label={k} active={cur === k} onPress={() => updateProfile({ currency: k }).then(() => toast(`Main currency ${k}`, { icon: 'cash' })).catch((e) => notify('Could not save', e?.message))} />
+          ))}
+        </Row>
+      </Card>
       <Card>
         <H2>Wallets</H2>
         <WalletManager wallets={wallets} onChanged={walletsChanged} />

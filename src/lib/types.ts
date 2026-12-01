@@ -52,6 +52,7 @@ export type Profile = {
   sms_enabled: boolean;
   sms_senders: string[];
   money_month_start: number;
+  currency: string;
   insights_start_date: string | null;
   intro_seen: boolean;
   water_goal_ml: number;
@@ -260,6 +261,9 @@ export type FinanceRow = {
   expenses: number;
   note: string | null;
   wallet_id?: string | null;
+  orig_amount?: number | null;
+  orig_currency?: string | null;
+  fx_rate?: number | null;
   created_at: string;
 };
 
