@@ -26,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +45,9 @@ jobs:
             git clone -q --depth 1 --filter=blob:limit=200k https://github.com/microsoft/$r ms-$r
           done
           git clone -q --depth 1 https://github.com/jwasham/coding-interview-university coding-interview-university
+          # roadmap.sh: roadmap structure + topic links (used with the roadmap.sh team's permission; no explanation text is copied)
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/kamranahmedse/developer-roadmap roadmap-sh
+          (cd roadmap-sh && git sparse-checkout set roadmaps)
           # Exercise library: data only (the dataset's GIFs are (c) Gym visual and are not downloaded or copied)
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/hasaneyldrm/exercises-dataset exercises-dataset
           (cd exercises-dataset && git sparse-checkout set data)

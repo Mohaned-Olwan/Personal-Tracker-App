@@ -241,6 +241,9 @@ export default function RoadmapDetail() {
       {r.source === 'catalog' && r.catalog_id?.startsWith('ossu-') ? (
         <Muted>From OSSU (Open Source Society University), used under its open license. Courses link to their original providers.</Muted>
       ) : null}
+      {r.source === 'catalog' && r.catalog_id?.startsWith('rmsh-') ? (
+        <Muted>Roadmap structure from roadmap.sh, used with permission. Links go to the original authors.</Muted>
+      ) : null}
       <Btn title="Remove this roadmap" variant="ghost" icon="trash-outline" onPress={archive} />
     </Screen>
   );

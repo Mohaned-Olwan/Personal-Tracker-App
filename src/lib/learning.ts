@@ -4,7 +4,7 @@ import { Linking, Platform } from 'react-native';
 
 /**
  * Learning catalog: built nightly by .github/workflows/roadmaps.yml from OSSU, Kai's own templates
- * and roadmap.sh (link-outs only), published to the `roadmaps-data` branch. The app only reads it.
+ * roadmap.sh (structure + links, with permission) and roadmaps written for Kai, published to the `roadmaps-data` branch. The app only reads it.
  */
 const BASE = 'https://raw.githubusercontent.com/Mohaned-Olwan/Personal-Tracker-App/roadmaps-data';
 
@@ -16,15 +16,17 @@ export type CatalogEntry = {
   title: string;
   description: string;
   field?: string;
-  source: 'kai' | 'ossu' | 'microsoft' | 'community';
+  source: 'kai' | 'ossu' | 'microsoft' | 'community' | 'roadmapsh';
   source_name: string;
   license: string;
   url?: string;
   kind: 'path' | 'link';
   topics: number;
   sections?: number;
+  /** topic names, for search */
+  keywords?: string;
 };
-export type CatalogRoadmap = Omit<CatalogEntry, 'sections' | 'topics'> & { sections: Section[]; resources?: Resource[] };
+export type CatalogRoadmap = Omit<CatalogEntry, 'sections' | 'topics' | 'keywords'> & { sections: Section[]; resources?: Resource[] };
 export const RESOURCE_ICON: Record<Resource['kind'], 'logo-youtube' | 'school-outline' | 'document-text-outline' | 'book-outline' | 'newspaper-outline'> = {
   video: 'logo-youtube', course: 'school-outline', docs: 'document-text-outline', book: 'book-outline', article: 'newspaper-outline',
 };

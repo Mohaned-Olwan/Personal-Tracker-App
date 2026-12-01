@@ -16,6 +16,7 @@ const docs = files.map((f) => ({ f, d: JSON.parse(fs.readFileSync(path.join(dir,
 
 const urls = new Set();
 for (const { d } of docs) {
+  if (d.source === 'roadmapsh') continue; // maintained by roadmap.sh; thousands of links
   for (const r of d.resources ?? []) urls.add(r.url);
   for (const s of d.sections ?? []) for (const t of s.topics ?? []) for (const r of t.resources ?? []) urls.add(r.url);
 }

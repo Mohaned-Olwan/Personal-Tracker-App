@@ -7,8 +7,8 @@ import { fetchCatalog, type CatalogEntry } from '@/lib/learning';
 import { tint, useTheme } from '@/lib/theme';
 import { useLoader } from '@/lib/useLoader';
 
-const ORDER = ['Technology', 'Data & AI', 'Business', 'Leadership', 'Communication', 'Money', 'Productivity', 'Science & Math', 'Humanities', 'Languages', 'Creative', 'Health', 'Mind', 'Life skills'];
-const SOURCE_COLOR: Record<CatalogEntry['source'], string> = { kai: '#FACC15', ossu: '#38BDF8', microsoft: '#34D399', community: '#F472B6' };
+const ORDER = ['Technology', 'Data & AI', 'Business', 'Leadership', 'Communication', 'Money', 'Productivity', 'Science & Math', 'Humanities', 'Languages', 'Creative', 'Health', 'Mind', 'Career', 'Life skills', 'Trades'];
+const SOURCE_COLOR: Record<CatalogEntry['source'], string> = { kai: '#FACC15', ossu: '#38BDF8', microsoft: '#34D399', community: '#F472B6', roadmapsh: '#A78BFA' };
 
 export default function Browse() {
   const c = useTheme();
@@ -28,7 +28,7 @@ export default function Browse() {
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const hit = (i: CatalogEntry) => !s || `${i.title} ${i.description} ${i.field ?? ''} ${i.source_name}`.toLowerCase().includes(s);
+    const hit = (i: CatalogEntry) => !s || `${i.title} ${i.description} ${i.field ?? ''} ${i.source_name} ${i.keywords ?? ''}`.toLowerCase().includes(s);
     return (items ?? [])
       .filter((i) => (f === 'all' ? true : (i.field ?? 'Other') === f) && hit(i))
       .sort((a, b) => (ORDER.indexOf(a.field ?? '') + 99) % 99 - (ORDER.indexOf(b.field ?? '') + 99) % 99);
@@ -54,14 +54,14 @@ export default function Browse() {
       </ScrollView>
       {!items && !err ? <ActivityIndicator color={c.accent} style={{ marginTop: 24 }} /> : null}
       {err ? <Empty text={`${err}. Check your connection and try again`} icon="cloud-offline-outline" /> : null}
-      {items && !list.length ? <Empty text="Nothing matches. Try another word, or build your own with Kai" icon="search-outline" /> : null}
+      {items && !list.length ? <Empty text="Nothing matches. Try another word, or create your own roadmap" icon="search-outline" /> : null}
       {list.map((e) => {
         const col = SOURCE_COLOR[e.source];
         return (
           <Card key={e.id} onPress={() => openEntry(e)}>
             <Row gap={12} style={{ alignItems: 'flex-start' }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tint(col, 0.16), alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={e.source === 'kai' ? 'sparkles' : e.source === 'microsoft' ? 'library' : 'school'} size={17} color={col} />
+                <Ionicons name={e.source === 'kai' ? 'sparkles' : e.source === 'microsoft' ? 'library' : e.source === 'roadmapsh' ? 'map' : 'school'} size={17} color={col} />
               </View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={{ color: c.text, fontSize: 16, fontWeight: '500' }}>{e.title}</Text>
