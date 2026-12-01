@@ -26,6 +26,17 @@ const noteOf = (i: Item, base = 'EGP', merchant?: string) => {
   return `${m || 'Bank SMS'}${cur}`;
 };
 const isForeign = (i: Item, base: string) => !!i.currency && i.currency !== base && !!i.amount;
+/** Money moved between two of your own accounts/cards (e.g. account → credit card). */
+const isSelf = (i: Item) => i.kind === 'self_transfer' && !!i.to_card;
+const oneWallet = (sender: string | null, card: string | null | undefined, ws: Wallet[]) => {
+  const m = walletsFor(sender, card ?? null, ws);
+  return m.length === 1 ? m[0].id : null;
+};
+/** Both sides of an own transfer: money out of the source, money in to the destination (they cancel in one wallet). */
+const selfRows = (i: Item, uid: string, amount: number, from: string | null, to: string | null, fx?: Fx) => [
+  { id: uuid(), user_id: uid, log_date: toYMD(new Date(i.occurred_at)), income: 0, expenses: amount, note: `Transfer to •${i.to_card}${i.card ? ` from •${i.card}` : ''}`, wallet_id: from, ...(fx ?? {}) },
+  { id: uuid(), user_id: uid, log_date: toYMD(new Date(i.occurred_at)), income: amount, expenses: 0, note: `Transfer from •${i.card ?? 'account'} to •${i.to_card}`, wallet_id: to, ...(fx ?? {}) },
+];
 
 type Fx = { orig_amount: number; orig_currency: string; fx_rate: number | null };
 type AddOpts = { amount: number; direction: 'in' | 'out'; note: string; fx?: Fx };
@@ -77,7 +88,16 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
     const m = walletsFor(i.sender, i.card, wallets);
     return m.length === 1 ? m[0].id : null;
   };
-  const ambiguous = (i: Item) => walletsFor(i.sender, i.card, wallets).length > 1;
+  const ambiguous = (i: Item) => (isSelf(i) ? false : walletsFor(i.sender, i.card, wallets).length > 1);
+
+  const addSelf = async (i: Item, amount: number, from: string | null, to: string | null, fx?: Fx) => {
+    const rows = selfRows(i, session!.user.id, amount, from, to, fx);
+    const { error } = await supabase.from('finance').insert(rows);
+    if (error) return notify('Could not add', error.message);
+    await supabase.from('money_inbox').update({ status: 'added', finance_id: rows[0].id, wallet_id: from }).eq('id', i.id);
+    drop(i.id);
+    toast(from && from === to ? 'Transfer added (same wallet, nets to zero)' : `Transfer of ${fmtMoney(amount)} added to both sides`, { icon: 'swap-horizontal' });
+  };
 
   const add = async (i: Item, o?: AddOpts, walletId?: string | null) => {
     const amount = o?.amount ?? Number(i.amount ?? 0);
@@ -131,6 +151,11 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
               continue;
             }
           }
+          if (isSelf(i)) {
+            const [a, b] = selfRows(i, session!.user.id, amount, oneWallet(i.sender, i.card, wallets), oneWallet(i.sender, i.to_card, wallets), fx);
+            prepared.push({ i, row: a }, { i: { ...i, id: '' } as Item, row: b });
+            continue;
+          }
           prepared.push({
             i,
             row: {
@@ -144,9 +169,10 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
           const part = prepared.slice(k, k + 200);
           const { error: e1 } = await supabase.from('finance').insert(part.map((p) => p.row));
           if (e1) throw e1;
-          const { error: e2 } = await supabase.from('money_inbox').upsert(part.map((p) => ({ ...p.i, status: 'added', finance_id: p.row.id, wallet_id: p.row.wallet_id })), { onConflict: 'id' });
+          const marks = part.filter((p) => p.i.id); // the second side of a transfer has no inbox row of its own
+          const { error: e2 } = await supabase.from('money_inbox').upsert(marks.map((p) => ({ ...p.i, status: 'added', finance_id: p.row.id, wallet_id: p.row.wallet_id })), { onConflict: 'id' });
           if (e2) throw e2;
-          done += part.length;
+          done += part.filter((p) => p.i.id).length;
         }
         toast(`Added ${done} entries to Money${noRate ? `. ${noRate} need an exchange rate, check To review` : ''}`, { icon: 'checkmark-done' });
         if (noRate) load().catch(() => {});
@@ -173,7 +199,7 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
     }
   };
 
-  const matchIds = (i: Item) => walletsFor(i.sender, i.card, wallets).map((w) => w.id);
+  const matchIds = (i: Item) => [...new Set([...walletsFor(i.sender, i.card, wallets), ...(isSelf(i) ? walletsFor(i.sender, i.to_card ?? null, wallets) : [])].map((w) => w.id))];
   const shown = (items ?? []).filter((i) => (wf === 'all' ? true : wf === 'none' ? !matchIds(i).length : matchIds(i).includes(wf)));
   const pending = shown.filter((i) => i.status === 'pending' && i.amount && i.direction && !ambiguous(i));
   const countFor = (k: string) => (items ?? []).filter((i) => (k === 'none' ? !matchIds(i).length : matchIds(i).includes(k))).length;
@@ -194,7 +220,7 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
       {items?.length && !shown.length ? <Empty text="Nothing to review in this wallet" icon="checkmark-done-outline" /> : null}
       {pending.length > 1 ? <Btn title={`Add all ${pending.length}`} icon="checkmark-done" onPress={addAll} disabled={busy} /> : null}
 
-      {shown.slice(0, limit).map((i) => <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} wallets={wallets} base={base} />)}
+      {shown.slice(0, limit).map((i) => isSelf(i) ? <SelfCard key={i.id} i={i} wallets={wallets} base={base} onAdd={addSelf} onDismiss={dismiss} /> : <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} wallets={wallets} base={base} />)}
       {shown.length > limit ? <Btn variant="ghost" title={`Show ${Math.min(30, shown.length - limit)} more (${shown.length - limit} left)`} onPress={() => setLimit(limit + 30)} /> : null}
 
       <Card>
@@ -326,6 +352,52 @@ function InboxCard({ i, onAdd, onDismiss, wallets, base }: {
           <Btn small title="Dismiss" variant="ghost" style={{ flex: 1 }} onPress={() => onDismiss(i)} />
         </Row>
       )}
+    </Card>
+  );
+}
+
+/** Own transfer (account → card): one card, two sides. Pick which wallet each side belongs to. */
+function SelfCard({ i, wallets, base, onAdd, onDismiss }: {
+  i: Item; wallets: Wallet[]; base: string;
+  onAdd: (i: Item, amount: number, from: string | null, to: string | null, fx?: Fx) => Promise<void>;
+  onDismiss: (i: Item) => void;
+}) {
+  const c = useTheme();
+  const [from, setFrom] = useState<string | null>(oneWallet(i.sender, i.card, wallets));
+  const [to, setTo] = useState<string | null>(oneWallet(i.sender, i.to_card, wallets));
+  React.useEffect(() => {
+    setFrom(oneWallet(i.sender, i.card, wallets));
+    setTo(oneWallet(i.sender, i.to_card, wallets));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallets.length]);
+  const amount = Number(i.amount ?? 0);
+  const same = !!from && from === to;
+  return (
+    <Card>
+      <Row gap={10}>
+        <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(c.info, 0.15) }}>
+          <Ionicons name="swap-horizontal" size={18} color={c.info} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: c.text, fontWeight: '700', fontSize: 17 }}>{fmtMoney(amount)} {i.currency ?? base}</Text>
+          <Muted numberOfLines={1}>Between your accounts · •{i.card ?? '?'} → •{i.to_card} · {prettyDate(toYMD(new Date(i.occurred_at)))}</Muted>
+        </View>
+      </Row>
+      {wallets.length ? (
+        <>
+          <Muted style={{ fontSize: 12 }}>Out of (•{i.card ?? 'account'})</Muted>
+          <WalletPicker wallets={wallets} value={from} onChange={setFrom} />
+          <Muted style={{ fontSize: 12 }}>Into (•{i.to_card})</Muted>
+          <WalletPicker wallets={wallets} value={to} onChange={setTo} />
+        </>
+      ) : null}
+      <Muted style={{ fontSize: 12 }}>
+        {same ? 'Same wallet: the two entries cancel out, so your total stays right.' : 'Adds money out of one side and money in to the other.'}
+      </Muted>
+      <Row gap={8}>
+        <Btn small title="Add both sides" icon="swap-horizontal" style={{ flex: 1 }} onPress={() => onAdd(i, amount, from, to)} />
+        <Btn small title="Dismiss" variant="ghost" style={{ flex: 1 }} onPress={() => onDismiss(i)} />
+      </Row>
     </Card>
   );
 }

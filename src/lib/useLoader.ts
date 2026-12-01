@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { toast } from '@/components/motion';
+import { onDataChanged } from '@/lib/offline';
 
 let lastToast = 0;
 
@@ -37,7 +38,17 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
       // Let the screen's entrance (~180ms) play before fetching and re-rendering with the data
       // (InteractionManager is deprecated in this React Native version, so a short delay does the same job).
       const t = setTimeout(() => run(), 160);
-      return () => clearTimeout(t);
+      // fresh data arrived in the background (or a save happened): re-read quietly, once per burst
+      let pending: ReturnType<typeof setTimeout> | null = null;
+      const off = onDataChanged(() => {
+        if (pending) clearTimeout(pending);
+        pending = setTimeout(() => run(), 250);
+      });
+      return () => {
+        clearTimeout(t);
+        if (pending) clearTimeout(pending);
+        off();
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [run, ...deps]),
   );

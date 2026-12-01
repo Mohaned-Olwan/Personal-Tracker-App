@@ -4,7 +4,23 @@
 // Result: null = not a transaction (OTP, promo, declined, statement, …)
 //         { direction, amount, currency, merchant?, card? }
 
-export type Parsed = { direction: 'in' | 'out'; amount: number; currency: string; merchant?: string; card?: string; kind?: string };
+export type Parsed = { direction: 'in' | 'out'; amount: number; currency: string; merchant?: string; card?: string; kind?: string; to_card?: string };
+
+/* ---------- moving money between your own accounts/cards ---------- */
+// e.g. "Transfer from 025-172***-013 EGP 229.00- to your Credit Card ending with 2087"
+//      "Payment of EGP 500 from your account ***4321 to your credit card ending 2087"
+//      "تم تحويل مبلغ ... من حسابك رقم ***013 إلى بطاقتك الائتمانية المنتهية ب 2087"
+const lastDigits = (s?: string) => (s ? (s.match(/(\d{3,4})\D*$/)?.[1] ?? undefined) : undefined);
+const SELF_TO = /\bto your (?:own )?(?:credit |debit |prepaid )?(?:card|a\/c|acct|account|wallet)(?: no\.?)?\s*(?:ending|ending with|ending in|no\.?|number)?\s*[x*]*\s*(\d{3,4})\b|(?:إلى|الى)\s*(?:بطاقتك|حسابك)[^\d]{0,40}?(\d{3,4})/i;
+const SELF_FROM = /\bfrom\s+(?:your\s+)?(?:a\/c|acct|account|card)?(?:\s*no\.?)?\s*([\dxX*][\dxX*\- ]{2,24}\d)|من\s*(?:حسابك|بطاقتك)[^\d]{0,20}?([\dxX*][\dxX*\- ]{2,24}\d)/i;
+function selfTransfer(s: string): { from?: string; to: string } | null {
+  const to = s.match(SELF_TO);
+  if (!to) return null;
+  const from = s.match(SELF_FROM);
+  // needs a "from" side, or explicit own-account wording
+  if (!from && !/(as per your instruction|own account|between your accounts|card payment from your account|بين حساباتك)/i.test(s)) return null;
+  return { from: lastDigits(from?.[1] ?? from?.[2]), to: (to[1] ?? to[2])! };
+}
 
 const AR_DIGITS: Record<string, string> = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '٫': '.', '٬': ',' };
 export const normalise = (s: string) =>
@@ -111,13 +127,21 @@ export function parseSms(raw: string): Parsed | null {
 
   // amounts with a currency, skipping balance/limit figures
   const amounts: { v: number; cur: string; at: number }[] = [];
-  for (const m of s.matchAll(AMT_RE)) {
+  const re = new RegExp(AMT_RE.source, 'gi');
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
     const cur = m[1] ?? m[4];
     const v = num(m[2] ?? m[3]);
-    const before = s.slice(Math.max(0, (m.index ?? 0) - 28), m.index ?? 0);
+    const before = s.slice(Math.max(0, m.index - 28), m.index);
+    // "…***-013 EGP 229.00": digits right after a mask are the end of an account number, not an amount.
+    // Step one character on so the currency can still pair with the real amount after it.
+    if (m[3] && /[*xX\-]$/.test(before)) {
+      re.lastIndex = m.index + m[3].length;
+      continue;
+    }
     if (!Number.isFinite(v) || v <= 0) continue;
     if (BAL_BEFORE.test(before)) continue;
-    amounts.push({ v, cur: curOf(cur), at: m.index ?? 0 });
+    amounts.push({ v, cur: curOf(cur), at: m.index });
   }
   // labelled amounts without currency: "Amt: 245,000.00 CR", "بمبلغ 200", "amount 500"
   if (!amounts.length) {
@@ -126,6 +150,10 @@ export function parseSms(raw: string): Parsed | null {
   }
   if (!amounts.length) return null;
   const amt = amounts[0];
+
+  // money moving between your own account and card: out of one, into the other (the app adds both sides)
+  const self = selfTransfer(s);
+  if (self) return { direction: 'out', amount: Math.round(amt.v * 100) / 100, currency: amt.cur, card: self.from, to_card: self.to, kind: 'self_transfer', merchant: `Transfer to •${self.to}` };
 
   const o = firstIndex(OUT, s);
   const i = firstIndex(IN, s);

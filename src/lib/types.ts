@@ -277,6 +277,8 @@ export type MoneyInbox = {
   currency: string | null;
   merchant: string | null;
   card: string | null;
+  /** own transfers: the card/account the money went to */
+  to_card?: string | null;
   kind: string | null;
   occurred_at: string;
   parser: string | null;

@@ -10,6 +10,12 @@
  *    even days later.
  *  - New rows get their id on the phone, so a retried send can never create a duplicate.
  * Sign-in and Kai/AI calls are not queued: they need the internet.
+ *
+ * SPEED (online too):
+ *  - Saves for everyday tables are answered instantly and sent in the background (same queue), so
+ *    taps never wait on the network and animations don't stall.
+ *  - Reads answer from the saved copy right away when there is one, and refresh it in the background;
+ *    screens re-render once when fresh data arrives. Opening the app refreshes recent screens' data.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
@@ -84,6 +90,19 @@ function init(): Promise<void> {
   return ready;
 }
 
+/** Sign-out: send what's waiting (best effort), then forget every saved read so the next account starts clean. */
+export async function clearSavedData() {
+  await init();
+  await Promise.race([flushQueue(), new Promise((r) => setTimeout(r, 4000))]);
+  const keys = Object.values(idx).map((v) => v.k);
+  idx = {};
+  mem.clear();
+  queue = [];
+  warmed = false;
+  await AsyncStorage.multiRemove([...keys, IDX, QKEY]).catch(() => {});
+  setStatus({ pending: 0 });
+}
+
 async function readEntry(key: string): Promise<Entry | null> {
   if (mem.has(key)) return mem.get(key)!;
   const meta = idx[key];
@@ -143,7 +162,29 @@ const saveQueue = () => {
 const UUID_TABLES = new Set([
   'calories', 'water_logs', 'habit_logs', 'habit_stop_logs', 'prayers', 'sleep', 'training', 'finance', 'tasks', 'notes',
   'body_logs', 'medications', 'med_logs', 'debts', 'period_cycles', 'period_day_logs', 'coach_plans', 'habits', 'habits_to_stop',
+  'wallets', 'money_inbox',
 ]);
+/**
+ * Saves to these tables return at once and sync in the background. Not included: profiles (the app needs
+ * the server's answer) and anything that isn't simple user data.
+ */
+const BACKGROUND_WRITES = new Set([
+  ...UUID_TABLES, 'training_splits', 'learning_progress', 'learning_roadmaps',
+]);
+
+/* ---------- "data changed" signal: screens re-render when a background refresh brings new data ---------- */
+const changeListeners = new Set<(table: string) => void>();
+export function onDataChanged(fn: (table: string) => void) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+const emitChange = (table: string) => changeListeners.forEach((f) => f(table));
+
+/* ---------- a save that failed for good (e.g. rejected by the server): tell the user once ---------- */
+let onDropped: ((what: string) => void) | null = null;
+export function setSyncErrorHandler(fn: (what: string) => void) {
+  onDropped = fn;
+}
 export const uuid = () =>
   'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
     const r = (Math.random() * 16) | 0;
@@ -181,7 +222,11 @@ export function flushQueue(): Promise<void> {
         if (res.status === 401) return; // signed out / token not refreshed yet: try later
         if (res.status >= 500) return; // server trouble: try later
         // 2xx done; 409 = it already arrived earlier (same id); other 4xx can never succeed, so drop it
-        if (!res.ok && res.status !== 409) console.warn('offline sync dropped a change', op.method, op.url, res.status);
+        if (!res.ok && res.status !== 409) {
+          console.warn('sync dropped a change', op.method, op.url, res.status);
+          onDropped?.(tableOf(op.url));
+          setTimeout(() => emitChange(tableOf(op.url)), 0);
+        } else await foldIntoSaved(op);
         queue.shift();
         await saveQueue();
       }
@@ -271,6 +316,23 @@ function overlay(table: string, readParams: URLSearchParams, rows: Record<string
   return out;
 }
 
+/** Apply one finished change to every saved copy of its table, so the copies stay correct without a refetch. */
+async function foldIntoSaved(op: Op) {
+  const table = tableOf(op.url);
+  for (const key of Object.keys(idx)) {
+    const url = key.slice(key.indexOf(' ') + 1);
+    if (tableOf(url) !== table) continue;
+    const e = await readEntry(key);
+    if (!e) continue;
+    const saved = queue;
+    queue = [op]; // reuse the overlay logic for just this change
+    const rows = overlay(table, paramsOf(url), asRows(e.body));
+    queue = saved;
+    const isObject = key.startsWith('application/vnd.pgrst.object');
+    await writeEntry(key, { ...e, body: JSON.stringify(isObject ? rows[0] ?? null : rows) });
+  }
+}
+
 /** Every saved row of a table we know about (for answering an offline update with the full row). */
 async function knownRows(table: string): Promise<Record<string, unknown>[]> {
   const seen = new Map<string, Record<string, unknown>>();
@@ -336,6 +398,15 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
   /* ---------- reads ---------- */
   if (method === 'GET' || method === 'HEAD') {
     const key = `${accept} ${url}`;
+    // Saved copy first (instant), then refresh it in the background if it's more than a few seconds old.
+    if (method === 'GET' && !/count=/i.test(hdrs(init0?.headers ?? {}).Prefer ?? hdrs(init0?.headers ?? {}).prefer ?? '')) {
+      const saved = await readEntry(key);
+      if (saved) {
+        if (status.online && Date.now() - saved.at > FRESH_MS) revalidate(key, url, init0, accept);
+        const rows = overlay(table, params, asRows(saved.body));
+        return respond(object ? rows[0] ?? null : rows, { object });
+      }
+    }
     if (status.online) {
       if (queue.length) await flushQueue(); // send waiting changes first so the server answer includes them
       const t = withTimeout(12_000, init0?.signal);
@@ -378,7 +449,7 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
   }
   const initOut = { ...init0, body: body ?? init0?.body };
 
-  if (status.online && !queue.length) {
+  if (status.online && !queue.length && !BACKGROUND_WRITES.has(table)) {
     const t = withTimeout(15_000, init0?.signal);
     try {
       const res = await realFetch(input, { ...initOut, signal: t.signal });
@@ -391,11 +462,12 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
     }
   }
 
-  // queue it and answer as if it was saved
+  // queue it and answer as if it was saved (online: sent right after, in the background)
   const op: Op = { id: uuid(), method, url, headers, body, at: Date.now() };
   queue.push(op);
   await saveQueue();
-  if (status.online) flushQueue();
+  emitChange(table);
+  if (status.online) setTimeout(() => flushQueue(), 0);
 
   const wantsRows = getH(headers, 'prefer').includes('return=representation');
   if (!wantsRows) return new Response(null, { status: method === 'POST' ? 201 : 204 });
@@ -408,6 +480,53 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
   } else rows = (await knownRows(table)).filter((r) => matches(r, params));
   return respond(object ? rows[0] ?? null : rows, { object, status: method === 'POST' ? 201 : 200 });
 };
+
+/* ------------------------------------------------------------------ */
+/* Background refresh of saved copies                                  */
+/* ------------------------------------------------------------------ */
+
+const FRESH_MS = 20_000;
+const inflight = new Set<string>();
+async function authHeaders(accept: string): Promise<Record<string, string>> {
+  const token = tokenProvider ? await tokenProvider().catch(() => null) : null;
+  return { apikey: probeKey, Accept: accept || 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
+/** Fetch a saved read again; if the answer changed, save it and tell screens to re-render. */
+async function revalidate(key: string, url: string, init0: RequestInit | undefined, accept: string) {
+  if (inflight.has(key)) return;
+  inflight.add(key);
+  try {
+    if (queue.length) await flushQueue();
+    const headers = init0?.headers ? hdrs(init0.headers) : await authHeaders(accept);
+    const t = withTimeout(15_000);
+    const res = await realFetch(url, { method: 'GET', headers, signal: t.signal });
+    t.done();
+    if (!res.ok) return;
+    const text = await res.text();
+    const old = await readEntry(key);
+    await writeEntry(key, { body: text, range: res.headers.get('content-range'), at: Date.now() });
+    if (old?.body !== text) emitChange(tableOf(url));
+  } catch {
+    /* offline or slow: keep the saved copy */
+  } finally {
+    inflight.delete(key);
+  }
+}
+
+/** On app open (online): refresh the data of screens used in the last few days, so tabs open instantly. */
+let warmed = false;
+async function warmUp() {
+  if (warmed || !status.online || !tokenProvider) return;
+  warmed = true;
+  const recent = Object.entries(idx)
+    .filter(([, v]) => Date.now() - v.t < 3 * 86400_000)
+    .sort((a, b) => b[1].t - a[1].t)
+    .slice(0, 40);
+  for (const [key] of recent) {
+    const sp = key.indexOf(' ');
+    await revalidate(key, key.slice(sp + 1), undefined, key.slice(0, sp));
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Noticing when the internet comes back                               */
@@ -429,6 +548,7 @@ async function probe() {
     setStatus({ online: true });
     await flushQueue();
     if (!was) onlineListeners.forEach((f) => f());
+    warmUp();
   } catch {
     setStatus({ online: false });
   }

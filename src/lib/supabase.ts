@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
-import { offlineFetch, setProbe, setTokenProvider } from './offline';
+import { offlineFetch, setProbe, setSyncErrorHandler, setTokenProvider } from './offline';
 
 // Public values only. The publishable (anon) key is designed to ship in clients;
 // Row-Level Security on every table is what protects the data.
@@ -39,3 +39,11 @@ if (!isWeb) {
 // When old offline changes are sent, use a fresh sign-in token (it may have expired while offline).
 setTokenProvider(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
 setProbe(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+// a background save the server rejected: say so once (the screen re-reads, so the item disappears)
+let lastSyncErr = 0;
+setSyncErrorHandler(() => {
+  if (Date.now() - lastSyncErr < 8000) return;
+  lastSyncErr = Date.now();
+  import('@/components/motion').then(({ toast }) => toast("A change couldn't be saved", { icon: 'cloud-offline', tone: 'bad' })).catch(() => {});
+});

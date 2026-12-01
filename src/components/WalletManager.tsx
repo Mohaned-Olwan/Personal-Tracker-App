@@ -116,9 +116,12 @@ function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClo
 
       <Text style={{ color: c.text, fontWeight: '600' }}>Bank SMS for this wallet</Text>
       {sources === null ? <Muted>Loading senders…</Muted> : null}
+      <Muted style={{ fontSize: 12 }}>Put every account and card you treat as one pot in the same wallet (e.g. your current account and its credit card), so transfers between them cancel out.</Muted>
       {sources && !sources.length ? <Muted>No bank senders yet. Turn on Bank SMS (Money → To review) and import some messages first.</Muted> : null}
-      {(sources ?? []).map((src) => {
-        const r = ruleOf(src.sender);
+      {(sources ?? []).map((src0) => {
+        const r = ruleOf(src0.sender);
+        // endings seen in messages + endings typed by hand
+        const src = { ...src0, cards: [...new Set([...src0.cards, ...(r?.cards ?? [])])].sort() };
         return (
           <View key={src.sender} style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: r ? tint(color, 0.1) : c.cardAlt }}>
             <Pressable onPress={() => toggleSender(src.sender)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -138,6 +141,7 @@ function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClo
                 <Muted style={{ fontSize: 12 }}>Every message from {src.sender} goes here. Card endings show up once messages with cards are imported.</Muted>
               )
             ) : null}
+            {r ? <AddEnding onAdd={(d) => setRules((rs) => rs.map((x) => (x.sender === src.sender && !x.cards.includes(d) ? { ...x, cards: [...x.cards, d] } : x)))} /> : null}
           </View>
         );
       })}
@@ -145,5 +149,17 @@ function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClo
       <Btn title="Save wallet" onPress={save} loading={busy} />
       {w.id ? <Btn small variant="ghost" title="Delete wallet" onPress={remove} /> : null}
     </View>
+  );
+}
+
+/** Type an account or card ending (last 3-4 digits) that hasn't shown up in a message yet. */
+function AddEnding({ onAdd }: { onAdd: (digits: string) => void }) {
+  const [v, setV] = useState('');
+  const ok = /^\d{3,4}$/.test(v.trim());
+  return (
+    <Row gap={8}>
+      <Field containerStyle={{ flex: 1 }} value={v} onChangeText={(t) => setV(t.replace(/\D/g, '').slice(0, 4))} placeholder="Add account or card ending, e.g. 013" keyboardType="number-pad" />
+      <Btn small title="Add" variant="secondary" disabled={!ok} onPress={() => { onAdd(v.trim()); setV(''); }} />
+    </Row>
   );
 }

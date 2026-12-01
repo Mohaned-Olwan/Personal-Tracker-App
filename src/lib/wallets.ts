@@ -24,12 +24,13 @@ export function walletsFor(sender: string | null, card: string | null, wallets: 
 
 /** Senders and the card endings seen in their messages, for the wallet setup. */
 export async function knownCards(extraSenders: string[] = []): Promise<{ sender: string; cards: string[] }[]> {
-  const { data } = await supabase.from('money_inbox').select('sender,card').not('sender', 'is', null).limit(3000);
+  const { data } = await supabase.from('money_inbox').select('sender,card,to_card').not('sender', 'is', null).limit(3000);
   const map = new Map<string, Set<string>>();
   for (const s of extraSenders) map.set(s, map.get(s) ?? new Set());
-  for (const r of (data ?? []) as { sender: string; card: string | null }[]) {
+  for (const r of (data ?? []) as { sender: string; card: string | null; to_card: string | null }[]) {
     const set = map.get(r.sender) ?? new Set<string>();
     if (r.card) set.add(r.card);
+    if (r.to_card) set.add(r.to_card); // the receiving side of an own transfer is your account/card too
     map.set(r.sender, set);
   }
   return [...map.entries()].map(([sender, cards]) => ({ sender, cards: [...cards].sort() })).sort((a, b) => a.sender.localeCompare(b.sender));

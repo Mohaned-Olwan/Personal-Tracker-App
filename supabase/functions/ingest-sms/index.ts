@@ -224,7 +224,7 @@ Deno.serve(async (req) => {
         {
           user_id: user.id, source, sender: m.sender ?? null, body_hash: hash, preview: preview(text),
           direction: parsed.direction, amount: parsed.amount, currency: parsed.currency, merchant: parsed.merchant ?? null,
-          card: parsed.card ?? null, kind: parsed.kind ?? null, occurred_at: occurred.toISOString(), parser, status: 'pending',
+          card: parsed.card ?? null, to_card: parsed.to_card ?? null, kind: parsed.kind ?? null, occurred_at: occurred.toISOString(), parser, status: 'pending',
         },
         { onConflict: 'user_id,body_hash', ignoreDuplicates: true },
       );

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import * as WebBrowser from 'expo-web-browser';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { clearSavedData } from './offline';
 import { supabase } from './supabase';
 import { setDayStartHour } from './date';
 import { isProfileComplete, type Profile } from './types';
@@ -168,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await clearSavedData();
     await supabase.auth.signOut();
   }, []);
 
