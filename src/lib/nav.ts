@@ -8,7 +8,7 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export type ModuleKey =
   | 'coach' | 'insights' | 'notifications'
   | 'nutrition' | 'water' | 'habits' | 'prayers' | 'meds' | 'training' | 'sleep' | 'body' | 'period'
-  | 'tasks' | 'finance' | 'notes';
+  | 'tasks' | 'learning' | 'finance' | 'notes';
 
 export type NavItem = {
   path: string; // route path inside (app)
@@ -50,6 +50,7 @@ export const NAV: NavSection[] = [
     label: 'Life & work',
     items: [
       { path: '/tasks', title: 'To do', icon: 'checkbox', key: 'tasks' },
+      { path: '/learning', title: 'Learning', icon: 'school', key: 'learning' },
       { path: '/finance', title: 'Money', icon: 'wallet', key: 'finance' },
       { path: '/notes', title: 'Notes', icon: 'document-text', key: 'notes' },
     ],

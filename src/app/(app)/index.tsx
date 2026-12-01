@@ -12,6 +12,7 @@ import { lastNDays, prettyDate, today } from '@/lib/date';
 import { moduleOn, type ModuleKey } from '@/lib/nav';
 import { calendarToday, daySchedule, hhmm, loadScheduleCtx, periodDaySet, type Reminder } from '@/lib/reminders';
 import { cleanStreak, fmtMoney, prayersDone, prayerStreak, sum } from '@/lib/stats';
+import { nextTopic, type LearningRoadmap, type ProgressRow } from '@/lib/learning';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
 import {
@@ -49,10 +50,12 @@ type Data = {
   stops: HabitToStop[];
   stopLogs: HabitStopLog[];
   upNext: Reminder[];
+  learning: { roadmaps: number; doneThisWeek: number; next: string | null };
 };
 const EMPTY: Data = {
   kcal: 0, protein: 0, mealsToday: 0, water: 0, habitsTotal: 0, habitsDone: 0, meds: [], medTaken: new Set(), tasks: [],
   prayers: [], sleepLast: null, weights: [], monthNet: 0, debts: [], cycles: [], stops: [], stopLogs: [], upNext: [],
+  learning: { roadmaps: 0, doneThisWeek: 0, next: null },
 };
 
 const longDate = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -69,7 +72,7 @@ export default function Home() {
 
   const { refreshing, reload } = useLoader(async () => {
     const month = t.slice(0, 7) + '-01';
-    const [meals, water, habits, hlogs, meds, mlogs, tasks, prayers, sleep, weights, fin, debts, cycles, stops, stopLogs, ctx] =
+    const [meals, water, habits, hlogs, meds, mlogs, tasks, prayers, sleep, weights, fin, debts, cycles, stops, stopLogs, ctx, lroads, lprog] =
       await Promise.all([
         supabase.from('calories').select('calories,protein').eq('log_date', t),
         supabase.from('water_logs').select('amount_ml').eq('log_date', t),
@@ -87,7 +90,12 @@ export default function Home() {
         supabase.from('habits_to_stop').select('*').eq('is_active', true),
         supabase.from('habit_stop_logs').select('*'),
         loadScheduleCtx(p).catch(() => null),
+        moduleOn(p, 'learning') ? supabase.from('learning_roadmaps').select('*').eq('is_active', true).order('updated_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
+        moduleOn(p, 'learning') ? supabase.from('learning_progress').select('roadmap_id,topic_id,status,updated_at').limit(5000) : Promise.resolve({ data: [], error: null }),
       ]);
+    const lr = (lroads.data ?? []) as LearningRoadmap[];
+    const lp = (lprog.data ?? []) as ProgressRow[];
+    const weekAgo = Date.now() - 7 * 86400_000;
     const now = Date.now();
     const sched = ctx ? daySchedule(p, cal, ctx).filter((r) => !r.followUp && r.at.getTime() > now - 10 * 60_000) : [];
     const sl = (sleep.data as { log_date: string; sleep_hours: number }[] | null)?.[0];
@@ -114,6 +122,11 @@ export default function Home() {
       stops: (stops.data as HabitToStop[]) ?? [],
       stopLogs: (stopLogs.data as HabitStopLog[]) ?? [],
       upNext: sched.slice(0, 4),
+      learning: {
+        roadmaps: lr.length,
+        doneThisWeek: lp.filter((x) => x.status === 'done' && Date.parse(x.updated_at) >= weekAgo).length,
+        next: lr.length ? nextTopic(lr[0], lp)?.title ?? null : null,
+      },
     });
   }, []);
 
@@ -236,6 +249,12 @@ export default function Home() {
     tiles.push(
       <Tile key="weight" icon="scale" color="#2DD4A3" title="Weight" onPress={() => go('/body')}
         value={lastW ? `${lastW.weight_kg.toFixed(1)}` : '—'} sub={lastW && goalW != null ? `${Math.abs(lastW.weight_kg - goalW).toFixed(1)} kg to ${goalW}` : lastW?.log_date === t ? 'logged today' : 'weigh in'} />,
+    );
+  if (on('learning'))
+    tiles.push(
+      <Tile key="learning" icon="school" color="#38BDF8" title="Learning" onPress={() => go('/learning')}
+        value={d.learning.roadmaps ? `${d.learning.doneThisWeek}` : '—'}
+        sub={d.learning.roadmaps ? (d.learning.next ? `done this week · next: ${d.learning.next}` : 'done this week') : 'pick something to learn'} />,
     );
   if (on('finance'))
     tiles.push(

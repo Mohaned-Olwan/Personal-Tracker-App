@@ -27,6 +27,7 @@ const STOPS: Stop[] = [
   { path: '/body', module: 'body', icon: 'body', title: 'Weight & body', body: 'Weigh in in the morning. The trend line smooths out daily water swings.' },
   { path: '/prayers', module: 'prayers', icon: 'moon', title: 'Prayers', body: 'One tap per prayer, with reminders at prayer times for your location.' },
   { path: '/period', module: 'period', icon: 'flower', title: 'Cycle', body: 'Log your period and get predictions, plus food and training tips for each phase.' },
+  { path: '/learning', module: 'learning', icon: 'school', title: 'Learning', body: 'Pick a roadmap from the catalog, write your own, or let Kai build one for your goal. Tick topics off as you go.' },
   { path: '/finance', module: 'finance', icon: 'wallet', title: 'Money', body: 'Income and spending, plus a debts list: who owes you and who you owe.' },
   { path: '/notes', module: 'notes', icon: 'document-text', title: 'Notes', body: 'Notes and checklists with colours, labels, pins and reminders.' },
   { path: '/insights', module: 'insights', icon: 'analytics', title: 'Insights', body: 'Your trends over 7, 30 and 90 days, compared with the period before.' },

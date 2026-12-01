@@ -316,10 +316,29 @@ async function buildContext(sb: SupabaseClient) {
         : Promise.resolve([]),
     ]);
 
-  const [meds, debts] = await Promise.all([
+  const [meds, debts, lroads, lprog] = await Promise.all([
     sb.from("medications").select("id,name,dose,times,start_date,end_date").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("debts").select("person,amount,direction,note,due_date,is_settled").eq("is_settled", false).then((r) => r.data ?? []),
+    sb.from("learning_roadmaps").select("id,title,source,sections,created_at,updated_at").eq("is_active", true).then((r) => r.data ?? []),
+    sb.from("learning_progress").select("roadmap_id,topic_id,status,updated_at").limit(5000).then((r) => r.data ?? []),
   ]);
+  // learning: per roadmap progress, what's in progress, what's next, how long since last activity
+  const learning = (lroads as any[]).map((rm) => {
+    const topics = ((rm.sections ?? []) as any[]).flatMap((sec: any) => (sec.topics ?? []).map((t: any) => ({ ...t, section: sec.title })));
+    const mine = (lprog as any[]).filter((x) => x.roadmap_id === rm.id);
+    const st = new Map(mine.map((x) => [x.topic_id, x]));
+    const done = topics.filter((t) => st.get(t.id)?.status === "done");
+    const skipped = topics.filter((t) => st.get(t.id)?.status === "skipped").length;
+    const learningNow = topics.filter((t) => st.get(t.id)?.status === "learning").map((t) => t.title);
+    const next = topics.find((t) => st.get(t.id)?.status === "learning") ?? topics.find((t) => !st.has(t.id));
+    const last = mine.reduce((a, x) => (x.updated_at > a ? x.updated_at : a), rm.created_at);
+    return {
+      roadmap: rm.title, from: rm.source, done: done.length, total: topics.length - skipped,
+      in_progress: learningNow.slice(0, 5), next_topic: next ? `${next.title} (${next.section})` : null,
+      days_since_last_activity: Math.floor((Date.now() - Date.parse(last)) / 86_400_000),
+      finished_last_14_days: done.filter((t) => (st.get(t.id)?.updated_at ?? "") >= since14).map((t) => t.title).slice(0, 10),
+    };
+  });
   const [habits, stops, streaks, tasks, notes, plan, latestBody] = await Promise.all([
     sb.from("habits").select("id,habit_name,goal_type,target_count,unit,reminder_time,frequency,times_per_week,days_of_week").eq("is_active", true).then((r) => r.data ?? []),
     sb.from("habits_to_stop").select("id,habit_name,goal_days,created_at").eq("is_active", true).then((r) => r.data ?? []),
@@ -422,6 +441,7 @@ async function buildContext(sb: SupabaseClient) {
       tasks_note: "Tasks use the Eisenhower matrix: important+urgent = do now, important only = schedule, urgent only = delegate/quick, neither = drop.",
       tasks,
       recent_notes: notes,
+      learning,
     },
   };
 }
@@ -440,6 +460,7 @@ const AREAS: { key: string; label: string; ctx: string[]; recent: string[]; week
   { key: "tasks", label: "to do list (Eisenhower matrix)", ctx: ["tasks", "tasks_note"], recent: [], weekly: [] },
   { key: "finance", label: "money & debts", ctx: ["debts_open", "debts_totals"], recent: ["finance"], weekly: ["income", "expenses"] },
   { key: "notes", label: "notes", ctx: ["recent_notes"], recent: [], weekly: [] },
+  { key: "learning", label: "learning roadmaps", ctx: ["learning"], recent: [], weekly: [] },
 ];
 
 /** Drop data for areas the user switched off (or that don't apply), so Kai never brings them up. */
@@ -469,7 +490,7 @@ function scopeToUser(context: any, prof: any, isMuslim: boolean, periodOk: boole
 }
 
 const KAI = `You are Kai, the life coach built into "Kai: The Personal Tracker" — an app that keeps a person's whole life on track:
-health (food, water, training, sleep, body, medicines), habits, faith (if Muslim), to do list & priorities, money & debts, and notes.
+health (food, water, training, sleep, body, medicines), habits, faith (if Muslim), to do list & priorities, learning, money & debts, and notes.
 Your name is Kai. Speak in first person ("I noticed…", "let's…"), never as "an AI assistant" or "a language model".
 You are a LIFE coach first, not just a gym buddy: connect the dots across areas (e.g. sleep → tasks done, spending → stress eating,
 missed meds → energy). Personality: sharp, warm, direct, a bit of a coach's edge; celebrate real wins briefly and call out slips
@@ -525,6 +546,39 @@ Return ONLY valid JSON with exact keys:
     }
 
     // ---------------- MODE 2: coach chat ----------------
+    if (mode === "roadmap") {
+      const { level = "", time = "" } = body;
+      const { data: prof } = await sb.from("profiles").select("name").maybeSingle();
+      const raw = await callLLM([
+        { role: "system", content: `You are Kai, a learning coach. Build a practical learning roadmap for the goal below.
+Learner level: ${String(level).slice(0, 60) || "not given"}. Time available: ${String(time).slice(0, 60) || "not given"}.${prof?.name ? ` Learner's first name: ${String(prof.name).split(" ")[0]}.` : ""}
+Rules:
+- 4 to 7 sections, in learning order. Each section has 3 to 7 topics. Topics are concrete and checkable ("Write JOIN queries across 3 tables"), not vague ("Learn more").
+- Match the level: skip basics for intermediate learners. Make the last section a real project that uses everything.
+- Each topic gets a short "note" (max 15 words): what to do or why it matters.
+- In "description", say what they'll be able to do at the end and a realistic total time given their daily time.
+- NEVER include URLs, links, course names you are not certain exist, or prices. The app adds search buttons itself.
+- Plain English.
+Return ONLY JSON: {"roadmap": {"title": string, "description": string, "sections": [{"title": string, "note": string, "topics": [{"title": string, "note": string}]}]}}` },
+        { role: "user", content: String(prompt).slice(0, 600) },
+      ], true);
+      const out = parseJsonLoose(raw);
+      const r = out.roadmap ?? out;
+      if (!Array.isArray(r?.sections)) throw new Error("Kai returned an empty roadmap. Try again");
+      // strip anything that looks like a link, just in case
+      const noUrl = (x: unknown) => String(x ?? "").replace(/https?:\/\/\S+/g, "").trim();
+      const roadmap = {
+        title: noUrl(r.title).slice(0, 80),
+        description: noUrl(r.description).slice(0, 400),
+        sections: r.sections.slice(0, 8).map((sec: any) => ({
+          title: noUrl(sec.title).slice(0, 80),
+          note: noUrl(sec.note).slice(0, 160),
+          topics: (Array.isArray(sec.topics) ? sec.topics : []).slice(0, 10).map((t: any) => ({ title: noUrl(t.title ?? t).slice(0, 120), note: noUrl(t.note).slice(0, 160) })).filter((t: any) => t.title),
+        })).filter((sec: any) => sec.title && sec.topics.length),
+      };
+      return json({ roadmap });
+    }
+
     if (mode === "chat") {
       const { context, isMuslim, periodOk, cycle_now } = await buildContext(sb);
       const prof: any = (context as any).profile ?? {};
@@ -540,6 +594,7 @@ motivation, planning a day), coach them anyway — practical, specific, grounded
 ${COACH_STYLE}
 ${isMuslim ? "" : "Do not mention prayer tracking."}
 ${noBody ? "They chose NOT to set a weight/training goal. Do not push weight loss, calorie targets, macros or weigh-ins unless they ask." : `Their body goal is: ${prof.goal_type ?? "not set"}${prof.trains_gym === false ? " and they don't train at a gym (suggest home/bodyweight training or walking instead of gym sessions)" : ""}.`}
+Learning roadmaps (if tracked): mention the next topic or a stalled roadmap (days_since_last_activity >= 5) only when relevant; never invent links.
 Habits have schedules: frequency "daily", "weekly" (times_per_week per Mon-Sun week) or "days" (days_of_week, 0=Sun..6=Sat). A habit not due on a day is a rest day, never a miss.
 ${cycle_now && !scoped.off.includes("her cycle") ? CYCLE_COACHING : ""}
 USER DATA (last 14 days in detail, days 15-90 as weekly summaries; only the areas they track):

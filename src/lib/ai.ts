@@ -13,7 +13,7 @@ export type MacroEstimate = {
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
-async function invoke<T>(body: Record<string, unknown>): Promise<T> {
+export async function invokeAi<T>(body: Record<string, unknown>): Promise<T> {
   // supabase.functions.invoke attaches the logged-in user's JWT automatically.
   if (!isOnline()) throw new Error("You're offline. AI needs an internet connection");
   const { data, error } = await supabase.functions.invoke('ai-assistant', { body });
@@ -33,7 +33,7 @@ async function invoke<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 export async function estimateMacros(prompt: string, logDate: string): Promise<MacroEstimate> {
-  const res = await invoke<{ estimate: MacroEstimate; saved: boolean }>({
+  const res = await invokeAi<{ estimate: MacroEstimate; saved: boolean }>({
     mode: 'estimate_macros',
     prompt,
     autoSave: false,
@@ -44,7 +44,7 @@ export async function estimateMacros(prompt: string, logDate: string): Promise<M
 }
 
 export async function coachChat(prompt: string, history: ChatMessage[]): Promise<string> {
-  const res = await invoke<{ reply: string }>({
+  const res = await invokeAi<{ reply: string }>({
     mode: 'chat',
     prompt,
     history: history.slice(-20),
@@ -76,5 +76,5 @@ export type GoalResponse = {
 
 /** Goal-setting conversation. The server computes BMI/BMR/TDEE and safety-checks any plan. */
 export async function goalSetup(prompt: string, history: ChatMessage[]): Promise<GoalResponse> {
-  return invoke<GoalResponse>({ mode: 'goal_setup', prompt, history: history.slice(-24) });
+  return invokeAi<GoalResponse>({ mode: 'goal_setup', prompt, history: history.slice(-24) });
 }
