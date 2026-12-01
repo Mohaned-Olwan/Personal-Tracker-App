@@ -72,5 +72,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Microsoft Excel training",
+   "url": "https://support.microsoft.com/en-us/excel"
+  },
+  {
+   "label": "Excel Jet functions",
+   "url": "https://exceljet.net/functions"
+  },
+  {
+   "label": "Leila Gharani (YouTube)",
+   "url": "https://www.youtube.com/@LeilaGharani"
+  }
  ]
 }

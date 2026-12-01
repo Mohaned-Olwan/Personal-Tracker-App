@@ -83,5 +83,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Manager Tools podcast",
+   "url": "https://www.manager-tools.com/"
+  },
+  {
+   "label": "Mind Tools: Leadership",
+   "url": "https://www.mindtools.com/pages/main/newMN_LDR.htm"
+  }
  ]
 }

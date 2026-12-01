@@ -52,5 +52,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Google Digital Garage",
+   "url": "https://learndigital.withgoogle.com/digitalgarage"
+  },
+  {
+   "label": "Meta Blueprint",
+   "url": "https://www.facebook.com/business/learn"
+  },
+  {
+   "label": "HubSpot Academy",
+   "url": "https://academy.hubspot.com/"
+  }
  ]
 }

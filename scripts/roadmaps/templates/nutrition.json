@@ -60,5 +60,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "NHS Eatwell guide",
+   "url": "https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/"
+  },
+  {
+   "label": "Examine.com",
+   "url": "https://examine.com/"
+  }
  ]
 }

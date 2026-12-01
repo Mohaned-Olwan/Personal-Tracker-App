@@ -4,9 +4,7 @@
 //
 //   node scripts/roadmaps/build.mjs <sources-dir> <out-dir>
 //
-// <sources-dir> holds shallow clones: ossu-computer-science, ossu-math, ossu-data-science, and roadmap-sh
-// (a blob-less sparse clone, used ONLY to list roadmap names: roadmap.sh's license forbids republishing its content,
-// so those entries are link-outs to roadmap.sh with no topics).
+// <sources-dir> holds shallow clones of the open sources listed below.
 //
 // Format:
 //   catalog.json  { version, generated_at, roadmaps: CatalogEntry[] }
@@ -218,29 +216,54 @@ const EXTRA = [
     kind: 'checklist', opts: { start: /^let's get started$/i, stop: /^(final review|update your resume|find a job|interview process|be thinking of for when|have questions|additional books|optional extra|additional learning|supplemental|video series|computer science courses|algorithms implementation|papers|license)/i, levels: [2, 3] } },
 ];
 
-/* ---------------- roadmap.sh: names only, link out (license forbids reusing content) ---------------- */
-const RS_NAMES = {
-  cpp: 'C++', 'ai-engineer': 'AI Engineer', 'ai-agents': 'AI Agents', 'ai-data-scientist': 'AI Data Scientist', 'ai-red-teaming': 'AI Red Teaming',
-  'aspnet-core': 'ASP.NET Core', aws: 'AWS', 'api-design': 'API Design', css: 'CSS', html: 'HTML', ios: 'iOS', javascript: 'JavaScript',
-  typescript: 'TypeScript', nodejs: 'Node.js', nextjs: 'Next.js', 'postgresql-dba': 'PostgreSQL DBA', sql: 'SQL', mongodb: 'MongoDB', graphql: 'GraphQL',
-  devops: 'DevOps', devsecops: 'DevSecOps', devrel: 'Developer Relations', mlops: 'MLOps', ux: 'UX', 'ux-design': 'UX Design', seo: 'SEO', qa: 'QA',
-  'react-native': 'React Native', 'ruby-on-rails': 'Ruby on Rails', 'spring-boot': 'Spring Boot', 'swift-ui': 'SwiftUI', php: 'PHP', 'power-bi': 'Power BI',
-  'bi-analyst': 'BI Analyst', 'r-programming': 'R Programming', r: 'R', 'shell-bash': 'Shell / Bash', 'git-github': 'Git & GitHub',
-  'git-github-beginner': 'Git & GitHub (beginner)', 'datastructures-and-algorithms': 'Data Structures & Algorithms', leetcode: 'LeetCode',
-  'cyber-security': 'Cyber Security', 'full-stack': 'Full Stack', 'python-data-analysis': 'Python Data Analysis', 'prompt-engineering': 'Prompt Engineering',
-  'system-design': 'System Design', 'software-design-architecture': 'Software Design & Architecture',
-};
-const titleize = (s) => RS_NAMES[s] ?? s.split('-').map((w) => (w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(' ');
+/* ---------------- Roadmaps written for Kai (scripts/roadmaps/authored/*.md) ----------------
+   # Title
+   id: frontend
+   field: Technology
+   desc: one line
+   res: Label | https://url            (roadmap-level resources)
+   ## Basic                            (levels / sections)
+   - Topic title :: explanation shown in the app | https://url | https://url
+*/
+const HOST_LABEL = [
+  [/developer\.mozilla\.org/, 'MDN'], [/freecodecamp\.org/, 'freeCodeCamp'], [/khanacademy\.org/, 'Khan Academy'], [/youtube\.com|youtu\.be/, 'YouTube'],
+  [/wikipedia\.org/, 'Wikipedia'], [/learn\.microsoft\.com/, 'Microsoft Learn'], [/docs\.python\.org/, 'Python docs'], [/openstax\.org/, 'OpenStax'],
+  [/ocw\.mit\.edu/, 'MIT OpenCourseWare'], [/cs50\.harvard\.edu/, 'Harvard CS50'], [/github\.com/, 'GitHub'], [/web\.dev/, 'web.dev'], [/javascript\.info/, 'javascript.info'],
+  [/plato\.stanford\.edu/, 'Stanford Encyclopedia'], [/investopedia\.com/, 'Investopedia'], [/nhs\.uk/, 'NHS'], [/coursera\.org/, 'Coursera'], [/edx\.org/, 'edX'],
+  [/kaggle\.com/, 'Kaggle'], [/huggingface\.co/, 'Hugging Face'], [/developers\.google\.com/, 'Google'], [/ted\.com/, 'TED'], [/nngroup\.com/, 'Nielsen Norman Group'],
+];
+const kindOf = (u) =>
+  /youtube\.com|youtu\.be/.test(u) ? 'video'
+  : /coursera|edx\.org|khanacademy|freecodecamp\.org\/learn|cs50|ocw\.mit|course|kaggle\.com\/learn|huggingface\.co\/learn|training/.test(u) ? 'course'
+  : /docs|developer\.mozilla|learn\.microsoft|\.dev\/learn|handbook|reference|manual|tutorial/.test(u) ? 'docs'
+  : /openstax|book/.test(u) ? 'book'
+  : 'article';
+const labelOf = (u) => HOST_LABEL.find(([re]) => re.test(u))?.[1] ?? new URL(u).hostname.replace(/^www\./, '');
+const res = (label, url) => ({ label: label || labelOf(url), url, kind: kindOf(url) });
 
-function roadmapShEntries() {
-  const dir = path.join(SRC, 'roadmap-sh');
-  if (!fs.existsSync(dir)) return [];
-  const out = execSync('git ls-tree -d --name-only HEAD roadmaps/', { cwd: dir }).toString().split('\n').filter(Boolean);
-  return out.map((p) => p.replace(/^roadmaps\//, '')).filter((s) => /^[a-z0-9-]+$/.test(s)).map((s) => ({
-    id: `roadmap-sh-${s}`, title: titleize(s), source: 'roadmap.sh', source_name: 'roadmap.sh', license: 'Link only',
-    url: `https://roadmap.sh/${s}`, kind: 'link', field: 'roadmap.sh', topics: 0,
-    description: `${titleize(s)} roadmap on roadmap.sh. Their license doesn't allow copying the topics, so it opens on their site.`,
-  }));
+function parseAuthored(text) {
+  const out = [];
+  let r = null, sec = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('<!--')) continue;
+    let m;
+    if ((m = line.match(/^#\s+(.+)$/))) { r = { title: m[1].trim(), sections: [], resources: [] }; out.push(r); sec = null; continue; }
+    if (!r) continue;
+    if ((m = line.match(/^(id|field|desc):\s*(.+)$/))) { r[m[1] === 'desc' ? 'description' : m[1]] = m[2].trim(); continue; }
+    if ((m = line.match(/^res:\s*(.+?)\s*\|\s*(https?:\/\/\S+)$/))) { r.resources.push(res(m[1], m[2])); continue; }
+    if ((m = line.match(/^##\s+(.+)$/))) { sec = { id: slug(m[1]), title: m[1].trim(), topics: [] }; r.sections.push(sec); continue; }
+    if ((m = line.match(/^-\s+(.+)$/)) && sec) {
+      const [head, ...urls] = m[1].split(/\s+\|\s+/);
+      const [title, note] = head.split(/\s+::\s+/);
+      const t = { id: '', title: title.trim() };
+      if (note) t.note = note.trim();
+      const rs = urls.map((u) => u.trim()).filter((u) => /^https?:\/\//.test(u)).map((u) => res('', u));
+      if (rs.length) t.resources = rs;
+      addTopicObj(sec, t);
+    }
+  }
+  return out;
 }
 
 /* ---------------- build ---------------- */
@@ -252,7 +275,7 @@ const errors = [];
 const write = (r) => {
   fs.writeFileSync(path.join(OUT, 'r', `${r.id}.json`), JSON.stringify(r));
   const topics = r.sections.reduce((a, s) => a + s.topics.length, 0);
-  const { sections: _s, ...entry } = r;
+  const { sections: _s, resources: _r, ...entry } = r;
   catalog.push({ ...entry, topics, sections: r.sections.length });
 };
 
@@ -264,7 +287,17 @@ for (const f of fs.readdirSync(tdir).filter((f) => f.endsWith('.json')).sort()) 
     s.id ??= slug(s.title);
     for (const tp of s.topics) tp.id ??= slug(tp.title);
   }
+  t.resources = (t.resources ?? []).map((x) => res(x.label, x.url));
   write({ source: 'kai', source_name: 'Kai', license: 'Kai', kind: 'path', ...t });
+}
+
+// 1b) Roadmaps written for Kai with levels and resources
+const adir = path.join(here, 'authored');
+for (const f of fs.readdirSync(adir).filter((f) => f.endsWith('.md')).sort()) {
+  for (const a of parseAuthored(fs.readFileSync(path.join(adir, f), 'utf8'))) {
+    if (!a.id || !a.field) { errors.push(`${f}: "${a.title}" needs id and field`); continue; }
+    write({ id: `kai-${a.id}`, title: a.title, description: a.description ?? '', field: a.field, source: 'kai', source_name: 'Kai', license: 'Kai', kind: 'path', resources: a.resources, sections: a.sections });
+  }
 }
 
 // 2) OSSU
@@ -303,12 +336,7 @@ for (const x of EXTRA) {
   }
 }
 
-// 4) roadmap.sh (link-outs)
-try {
-  catalog.push(...roadmapShEntries());
-} catch (e) {
-  errors.push(`roadmap.sh: ${e.message}`);
-}
+// roadmap.sh is not used: its license forbids reusing its content (see git history for the old link-only entries).
 
 const out = { version: 1, generated_at: new Date().toISOString(), roadmaps: catalog };
 fs.writeFileSync(path.join(OUT, 'catalog.json'), JSON.stringify(out));
@@ -316,7 +344,7 @@ fs.writeFileSync(
   path.join(OUT, 'README.md'),
   `# Kai learning catalog (generated)\n\nBuilt by \`scripts/roadmaps/build.mjs\` on ${out.generated_at}. Do not edit by hand.\n\n` +
     `Sources: OSSU curricula (MIT / CC BY-SA 4.0, © Open Source Society University, https://github.com/ossu); ` +
-    `roadmap.sh entries are links only (© Kamran Ahmed, content not reproduced); Kai templates.\n`,
+    `Microsoft open courses (MIT / CC0); Coding Interview University (CC BY-SA 4.0); roadmaps written for Kai.\n`,
 );
 console.log(`catalog: ${catalog.length} roadmaps (${catalog.filter((c) => c.kind === 'path').length} with topics)`);
 for (const c of catalog.filter((c) => c.kind === 'path')) console.log(`  ${c.id}: ${c.sections} sections, ${c.topics} topics`);

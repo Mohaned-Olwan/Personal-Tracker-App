@@ -55,5 +55,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "HubSpot sales blog",
+   "url": "https://blog.hubspot.com/sales"
+  },
+  {
+   "label": "SPIN selling (summary)",
+   "url": "https://en.wikipedia.org/wiki/SPIN_selling"
+  }
  ]
 }

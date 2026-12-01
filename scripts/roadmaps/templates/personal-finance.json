@@ -1,35 +1,99 @@
 {
-  "id": "kai-personal-finance",
-  "title": "Personal Finance Basics",
-  "field": "Money",
-  "description": "Take control of your money: budget, save, clear debt and start investing, one step at a time.",
-  "sections": [
-    { "title": "Know your numbers", "topics": [
-      { "title": "Track every expense for 30 days", "note": "Use the Money tab" },
-      { "title": "Net income vs fixed vs variable costs" },
-      { "title": "Calculate your net worth" }
-    ]},
-    { "title": "Budgeting", "topics": [
-      { "title": "Pick a budgeting method (50/30/20, zero-based)" },
-      { "title": "Set spending limits per category" },
-      { "title": "Automate saving on payday" }
-    ]},
-    { "title": "Safety net", "topics": [
-      { "title": "Build a starter emergency fund" },
-      { "title": "Grow it to 3–6 months of expenses" },
-      { "title": "Understand insurance basics" }
-    ]},
-    { "title": "Debt", "topics": [
-      { "title": "List every debt with its interest rate" },
-      { "title": "Snowball vs avalanche payoff" },
-      { "title": "Avoid new consumer debt" }
-    ]},
-    { "title": "Growing money", "topics": [
-      { "title": "Inflation and why cash loses value" },
-      { "title": "Compound interest" },
-      { "title": "Index funds, gold and savings certificates compared" },
-      { "title": "Risk, time horizon and diversification" },
-      { "title": "Write your one-page money plan" }
-    ]}
-  ]
+ "id": "kai-personal-finance",
+ "title": "Personal Finance Basics",
+ "field": "Money",
+ "description": "Take control of your money: budget, save, clear debt and start investing, one step at a time.",
+ "sections": [
+  {
+   "title": "Know your numbers",
+   "topics": [
+    {
+     "title": "Track every expense for 30 days",
+     "note": "Use the Money tab"
+    },
+    {
+     "title": "Net income vs fixed vs variable costs"
+    },
+    {
+     "title": "Calculate your net worth"
+    }
+   ]
+  },
+  {
+   "title": "Budgeting",
+   "topics": [
+    {
+     "title": "Pick a budgeting method (50/30/20, zero-based)"
+    },
+    {
+     "title": "Set spending limits per category"
+    },
+    {
+     "title": "Automate saving on payday"
+    }
+   ]
+  },
+  {
+   "title": "Safety net",
+   "topics": [
+    {
+     "title": "Build a starter emergency fund"
+    },
+    {
+     "title": "Grow it to 3–6 months of expenses"
+    },
+    {
+     "title": "Understand insurance basics"
+    }
+   ]
+  },
+  {
+   "title": "Debt",
+   "topics": [
+    {
+     "title": "List every debt with its interest rate"
+    },
+    {
+     "title": "Snowball vs avalanche payoff"
+    },
+    {
+     "title": "Avoid new consumer debt"
+    }
+   ]
+  },
+  {
+   "title": "Growing money",
+   "topics": [
+    {
+     "title": "Inflation and why cash loses value"
+    },
+    {
+     "title": "Compound interest"
+    },
+    {
+     "title": "Index funds, gold and savings certificates compared"
+    },
+    {
+     "title": "Risk, time horizon and diversification"
+    },
+    {
+     "title": "Write your one-page money plan"
+    }
+   ]
+  }
+ ],
+ "resources": [
+  {
+   "label": "Khan Academy: Personal finance",
+   "url": "https://www.khanacademy.org/college-careers-more/personal-finance"
+  },
+  {
+   "label": "Investopedia: Budgeting",
+   "url": "https://www.investopedia.com/budgeting-4427759"
+  },
+  {
+   "label": "r/personalfinance wiki",
+   "url": "https://www.reddit.com/r/personalfinance/wiki/index/"
+  }
+ ]
 }

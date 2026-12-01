@@ -66,5 +66,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Investopedia: Investing basics",
+   "url": "https://www.investopedia.com/investing-4427685"
+  },
+  {
+   "label": "Ben Felix (YouTube)",
+   "url": "https://www.youtube.com/@BenFelixCSI"
+  },
+  {
+   "label": "Bogleheads wiki",
+   "url": "https://www.bogleheads.org/wiki/Main_Page"
+  }
  ]
 }

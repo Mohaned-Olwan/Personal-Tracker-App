@@ -55,5 +55,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Jeff Nippard (YouTube)",
+   "url": "https://www.youtube.com/@JeffNippard"
+  },
+  {
+   "label": "Renaissance Periodization (YouTube)",
+   "url": "https://www.youtube.com/@RenaissancePeriodization"
+  },
+  {
+   "label": "Stronger by Science",
+   "url": "https://www.strongerbyscience.com/"
+  }
  ]
 }

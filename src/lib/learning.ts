@@ -8,14 +8,15 @@ import { Linking, Platform } from 'react-native';
  */
 const BASE = 'https://raw.githubusercontent.com/Mohaned-Olwan/Personal-Tracker-App/roadmaps-data';
 
-export type Topic = { id: string; title: string; note?: string; url?: string; meta?: { duration?: string; effort?: string; prerequisites?: string; code?: string } };
+export type Resource = { label: string; url: string; kind: 'video' | 'course' | 'docs' | 'book' | 'article' };
+export type Topic = { id: string; title: string; note?: string; url?: string; resources?: Resource[]; meta?: { duration?: string; effort?: string; prerequisites?: string; code?: string } };
 export type Section = { id: string; title: string; note?: string; topics: Topic[] };
 export type CatalogEntry = {
   id: string;
   title: string;
   description: string;
   field?: string;
-  source: 'kai' | 'ossu' | 'microsoft' | 'community' | 'roadmap.sh';
+  source: 'kai' | 'ossu' | 'microsoft' | 'community';
   source_name: string;
   license: string;
   url?: string;
@@ -23,7 +24,10 @@ export type CatalogEntry = {
   topics: number;
   sections?: number;
 };
-export type CatalogRoadmap = Omit<CatalogEntry, 'sections' | 'topics'> & { sections: Section[] };
+export type CatalogRoadmap = Omit<CatalogEntry, 'sections' | 'topics'> & { sections: Section[]; resources?: Resource[] };
+export const RESOURCE_ICON: Record<Resource['kind'], 'logo-youtube' | 'school-outline' | 'document-text-outline' | 'book-outline' | 'newspaper-outline'> = {
+  video: 'logo-youtube', course: 'school-outline', docs: 'document-text-outline', book: 'book-outline', article: 'newspaper-outline',
+};
 
 export type LearningRoadmap = {
   id: string;

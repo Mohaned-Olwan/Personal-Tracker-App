@@ -34,9 +34,14 @@ import type { TrainingSet } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
 type Tab = 'log' | 'exercises' | 'split';
+let lastTab: Tab = 'log'; // remembered while the app is open
 
 export default function TrainingScreen() {
-  const [tab, setTab] = useState<Tab>('log');
+  const [tab, setTabState] = useState<Tab>(lastTab);
+  const setTab = (t: Tab) => {
+    lastTab = t;
+    setTabState(t);
+  };
   const [date, setDate] = useState(today());
   const [split, setSplit] = useState<Split | null>(null);
   const [recent, setRecent] = useState<string[]>([]);

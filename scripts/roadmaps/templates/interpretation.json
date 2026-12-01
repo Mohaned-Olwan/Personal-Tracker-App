@@ -75,5 +75,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "UN Interpretation: how it works",
+   "url": "https://www.un.org/dgacm/en/content/interpretation"
+  },
+  {
+   "label": "AIIC: interpreting resources",
+   "url": "https://aiic.org/"
+  },
+  {
+   "label": "Speech repository (EU)",
+   "url": "https://webgate.ec.europa.eu/sr/"
+  }
  ]
 }

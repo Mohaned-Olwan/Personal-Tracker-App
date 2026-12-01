@@ -77,5 +77,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Erlang C explained",
+   "url": "https://en.wikipedia.org/wiki/Erlang_(unit)"
+  },
+  {
+   "label": "Call Centre Helper",
+   "url": "https://www.callcentrehelper.com/"
+  },
+  {
+   "label": "ICMI resources",
+   "url": "https://www.icmi.com/resources"
+  }
  ]
 }

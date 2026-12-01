@@ -52,5 +52,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Khan Academy Economics",
+   "url": "https://www.khanacademy.org/economics-finance-domain"
+  },
+  {
+   "label": "Economics Explained (YouTube)",
+   "url": "https://www.youtube.com/@EconomicsExplained"
+  },
+  {
+   "label": "OpenStax Principles of Economics",
+   "url": "https://openstax.org/details/books/principles-economics-3e"
+  }
  ]
 }

@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, Field, Muted, Row } from '@/components/ui';
 import { BODY_PARTS, cap, EQUIPMENT, fetchExercise, searchExercises, useExerciseIndex, type ExRow, type Exercise } from '@/lib/exercises';
 import { openLink } from '@/lib/learning';
-import { screenBg, tint, useTheme } from '@/lib/theme';
+import { tint, useTheme } from '@/lib/theme';
 
 const BLUE = '#818CF8';
 
@@ -54,9 +54,19 @@ export function ExerciseThumb({ row, size = 48 }: { row: ExRow; size?: number })
 function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  // Android back closes the sheet (stays on the same tab) instead of leaving the screen
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, onClose]);
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
-      <View style={{ flex: 1, backgroundColor: screenBg(c), paddingTop: insets.top }}>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen" statusBarTranslucent>
+      {/* glass themes have a transparent screen colour; a modal needs the solid base colour or it shows white */}
+      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
         <Row style={{ paddingHorizontal: 16, paddingVertical: 12, justifyContent: 'space-between', borderBottomWidth: 1, borderColor: c.border }}>
           <Text style={{ color: c.text, fontSize: 18, fontWeight: '500', flex: 1 }} numberOfLines={1}>
             {title}

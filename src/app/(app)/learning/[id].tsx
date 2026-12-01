@@ -6,7 +6,7 @@ import { ProgressRing } from '@/components/charts';
 import { toast } from '@/components/motion';
 import { Btn, Card, Chip, confirmAsync, Field, H1, H2, IconBtn, Muted, notify, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { nextTopic, openLink, progressOf, searchLinks, slugId, type LearningRoadmap, type ProgressRow, type Section, type Topic, type TopicStatus } from '@/lib/learning';
+import { fetchCatalogRoadmap, nextTopic, openLink, progressOf, RESOURCE_ICON, searchLinks, slugId, type LearningRoadmap, type Resource, type ProgressRow, type Section, type Topic, type TopicStatus } from '@/lib/learning';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
 import { must, useLoader } from '@/lib/useLoader';
@@ -23,14 +23,21 @@ export default function RoadmapDetail() {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<Record<string, string>>({});
   const [newSection, setNewSection] = useState('');
+  const [extra, setExtra] = useState<{ resources: Resource[]; topics: Map<string, Topic> }>({ resources: [], topics: new Map() });
 
   useLoader(async () => {
     const [a, b] = await Promise.all([
       supabase.from('learning_roadmaps').select('*').eq('id', id).single(),
       supabase.from('learning_progress').select('roadmap_id,topic_id,status,updated_at').eq('roadmap_id', id),
     ]);
-    setR(must(a));
+    const road = must(a) as LearningRoadmap;
+    setR(road);
     setProg(must(b));
+    // catalog roadmaps: pull the latest explanations and links (also fills in roadmaps started before links existed)
+    if (road.catalog_id)
+      fetchCatalogRoadmap(road.catalog_id)
+        .then((cr) => setExtra({ resources: cr.resources ?? [], topics: new Map(cr.sections.flatMap((x) => x.topics).map((t) => [t.id, t])) }))
+        .catch(() => {});
   }, [id]);
 
   if (!r) return <Screen><ActivityIndicator color={c.accent} style={{ marginTop: 24 }} /></Screen>;
@@ -118,6 +125,14 @@ export default function RoadmapDetail() {
           </View>
         </Row>
         {r.description ? <Muted>{r.description}</Muted> : null}
+        {extra.resources.length ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: c.muted, fontSize: 12 }}>Start here</Text>
+            <Row gap={8} style={{ flexWrap: 'wrap' }}>
+              {extra.resources.map((x) => <Chip key={x.url} icon={RESOURCE_ICON[x.kind]} label={x.label} onPress={() => openLink(x.url)} />)}
+            </Row>
+          </View>
+        ) : null}
         {nx ? (
           <Pressable onPress={() => setOpen(nx.id)} style={{ backgroundColor: tint(c.accent, 0.1), borderRadius: 10, padding: 12, gap: 2 }}>
             <Text style={{ color: c.muted, fontSize: 12 }}>Up next</Text>
@@ -157,6 +172,9 @@ export default function RoadmapDetail() {
                 {s.topics.map((t) => {
                   const st = status(t);
                   const isOpen = open === t.id;
+                  const cat = extra.topics.get(t.id);
+                  const note = t.note ?? cat?.note;
+                  const links = t.resources ?? cat?.resources ?? [];
                   return (
                     <View key={t.id} style={{ gap: 8 }}>
                       <Row gap={12}>
@@ -175,10 +193,11 @@ export default function RoadmapDetail() {
                       </Row>
                       {isOpen ? (
                         <View style={{ marginLeft: 36, gap: 8, paddingBottom: 4 }}>
-                          {t.note ? <Muted>{t.note}</Muted> : null}
+                          {note ? <Text style={{ color: c.text, fontSize: 14, lineHeight: 21 }}>{note}</Text> : null}
                           {t.meta?.prerequisites ? <Muted>Needs: {t.meta.prerequisites}</Muted> : null}
                           <Row gap={8} style={{ flexWrap: 'wrap' }}>
                             {t.url ? <Chip icon="open-outline" label="Open course" active onPress={() => openLink(t.url!)} /> : null}
+                            {links.map((x) => <Chip key={x.url} icon={RESOURCE_ICON[x.kind]} label={x.label} active onPress={() => openLink(x.url)} />)}
                             {searchLinks(`${t.title} ${t.url ? '' : r.title} tutorial`).map((l) => (
                               <Chip key={l.label} icon={l.icon} label={l.label} onPress={() => openLink(l.url)} />
                             ))}

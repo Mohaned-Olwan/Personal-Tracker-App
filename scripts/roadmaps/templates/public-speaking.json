@@ -69,5 +69,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Toastmasters resources",
+   "url": "https://www.toastmasters.org/resources"
+  },
+  {
+   "label": "TED: How to give a great talk",
+   "url": "https://www.ted.com/playlists/574/how_to_make_a_great_presentation"
+  }
  ]
 }

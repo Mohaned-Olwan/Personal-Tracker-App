@@ -77,5 +77,19 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Microsoft Learn: Power BI",
+   "url": "https://learn.microsoft.com/en-us/training/powerplatform/power-bi"
+  },
+  {
+   "label": "Guy in a Cube (YouTube)",
+   "url": "https://www.youtube.com/@GuyInACube"
+  },
+  {
+   "label": "SQLBI: DAX",
+   "url": "https://www.sqlbi.com/"
+  }
  ]
 }

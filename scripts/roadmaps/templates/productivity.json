@@ -69,5 +69,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Cal Newport: Deep Work",
+   "url": "https://calnewport.com/deep-work-rules-for-focused-success-in-a-distracted-world/"
+  },
+  {
+   "label": "Ali Abdaal (YouTube)",
+   "url": "https://www.youtube.com/@aliabdaal"
+  }
  ]
 }

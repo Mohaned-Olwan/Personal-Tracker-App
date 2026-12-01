@@ -72,5 +72,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Language learning with Anki",
+   "url": "https://apps.ankiweb.net/"
+  },
+  {
+   "label": "Refold method",
+   "url": "https://refold.la/roadmap"
+  }
  ]
 }

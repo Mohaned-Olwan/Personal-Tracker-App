@@ -66,5 +66,15 @@
     }
    ]
   }
+ ],
+ "resources": [
+  {
+   "label": "Plain Language guidelines",
+   "url": "https://www.plainlanguage.gov/guidelines/"
+  },
+  {
+   "label": "Purdue OWL: Professional writing",
+   "url": "https://owl.purdue.edu/owl/subject_specific_writing/professional_technical_writing/index.html"
+  }
  ]
 }
