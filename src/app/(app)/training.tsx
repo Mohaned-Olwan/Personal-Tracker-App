@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import {
   Bars,
   Btn,
@@ -10,6 +11,8 @@ import {
   Divider,
   Empty,
   Field,
+  Label,
+  Segmented,
   H2,
   IconBtn,
   Muted,
@@ -19,29 +22,75 @@ import {
   Screen,
 } from '@/components/ui';
 import { toast } from '@/components/motion';
+import { ExerciseBrowser, ExerciseDetail, ExercisePicker } from '@/components/training/ExerciseUI';
+import { SplitTab } from '@/components/training/SplitTab';
 import { useAuth } from '@/lib/auth';
 import { lastNDays, prettyDate, today, weekday } from '@/lib/date';
 import { fmtCompact, sum } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/lib/theme';
+import { suggestedDay, type Split, type SplitDay } from '@/lib/splits';
+import { tint, useTheme } from '@/lib/theme';
 import type { TrainingSet } from '@/lib/types';
 import { must, useLoader } from '@/lib/useLoader';
 
+type Tab = 'log' | 'exercises' | 'split';
+
 export default function TrainingScreen() {
+  const [tab, setTab] = useState<Tab>('log');
   const [date, setDate] = useState(today());
+  const [split, setSplit] = useState<Split | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [detail, setDetail] = useState<string | null>(null);
+
+  useLoader(async () => {
+    const res = await supabase.from('training_splits').select('*').eq('is_active', true).order('created_at', { ascending: false }).limit(1);
+    setSplit((must(res)[0] as Split) ?? null);
+  }, []);
+
+  if (tab === 'exercises')
+    return (
+      <View style={{ flex: 1 }}>
+        <ExerciseBrowser onPick={(r) => setDetail(r[0])} header={<Tabs tab={tab} setTab={setTab} />} />
+        <ExerciseDetail id={detail} onClose={() => setDetail(null)} />
+      </View>
+    );
   return (
     <Screen>
-      <DateStepper date={date} onChange={setDate} />
-      <Training date={date} />
+      <Tabs tab={tab} setTab={setTab} />
+      {tab === 'log' ? (
+        <>
+          <DateStepper date={date} onChange={setDate} />
+          <Training date={date} split={split} setSplit={setSplit} onRecent={setRecent} />
+        </>
+      ) : (
+        <SplitTab split={split} onChange={setSplit} recent={recent} />
+      )}
     </Screen>
   );
 }
 
-function Training({ date }: { date: string }) {
+function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  return (
+    <Segmented<Tab>
+      value={tab}
+      onChange={setTab}
+      options={[
+        { value: 'log', label: 'Log' },
+        { value: 'exercises', label: 'Exercises' },
+        { value: 'split', label: 'My split' },
+      ]}
+    />
+  );
+}
+
+function Training({ date, split, setSplit, onRecent }: { date: string; split: Split | null; setSplit: (s: Split) => void; onRecent: (r: string[]) => void }) {
   const c = useTheme();
   const { session } = useAuth();
   const [all, setAll] = useState<TrainingSet[]>([]);
   const [exercise, setExercise] = useState('');
+  const [exerciseId, setExerciseId] = useState<string | undefined>();
+  const [picking, setPicking] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   const [weight, setWeight] = useState('');
   const [reps, setReps] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,6 +113,20 @@ function Training({ date }: { date: string }) {
     }
     return { recent: seen.slice(0, 10), prs: best };
   }, [all]);
+  useEffect(() => onRecent(recent), [recent, onRecent]);
+
+  // split: today's day (picked or suggested)
+  const day = split ? (split.last_day_date === date ? split.days.find((d) => d.id === split.last_day_id) : null) ?? suggestedDay(split, date) : null;
+  const chooseDay = async (d: SplitDay) => {
+    if (!split) return;
+    setSplit({ ...split, last_day_id: d.id, last_day_date: date });
+    await supabase.from('training_splits').update({ last_day_id: d.id, last_day_date: date }).eq('id', split.id);
+  };
+  const pick = (x: { id?: string; name: string }) => {
+    setExercise(x.name);
+    setExerciseId(x.id);
+    setPicking(false);
+  };
 
   const pr = exercise ? prs.get(exercise.trim().toLowerCase()) : undefined;
   const lastSession = exercise
@@ -81,7 +144,7 @@ function Training({ date }: { date: string }) {
     const isPr = !pr || w > pr.weight || (w === pr.weight && r > pr.reps);
     const { error } = await supabase
       .from('training')
-      .insert({ user_id: session!.user.id, log_date: date, exercise_name: exercise.trim(), weight: w, reps: r });
+      .insert({ user_id: session!.user.id, log_date: date, exercise_name: exercise.trim(), weight: w, reps: r, exercise_id: exerciseId ?? null });
     setBusy(false);
     if (error) return notify('Save failed', error.message);
     if (isPr && pr) toast(`New PR · ${exercise.trim()} ${w} × ${r}`, { icon: 'trophy' });
@@ -106,13 +169,69 @@ function Training({ date }: { date: string }) {
 
   return (
     <>
+      {split && split.days.length ? (
+        <Card>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <H2>Today's workout</H2>
+            <Muted>{split.name}</Muted>
+          </Row>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {split.days.map((d, i) => (
+              <Chip key={d.id} label={`${i + 1}. ${d.name}`} active={day?.id === d.id} icon={d.rest ? 'bed-outline' : undefined} onPress={() => chooseDay(d)} />
+            ))}
+          </ScrollView>
+          {day?.rest ? (
+            <Muted>Rest day. Recovery is part of the plan: sleep, protein, a walk.</Muted>
+          ) : day ? (
+            day.exercises.length ? (
+              day.exercises.map((e, k) => {
+                const done = todaySets.filter((x) => x.exercise_name.trim().toLowerCase() === e.name.toLowerCase()).length;
+                const active = e.name.toLowerCase() === exercise.trim().toLowerCase();
+                const full = e.sets ? done >= e.sets : false;
+                return (
+                  <Pressable
+                    key={`${e.name}-${k}`}
+                    onPress={() => pick(e)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: active ? c.accent : c.border, backgroundColor: active ? tint(c.accent, 0.08) : c.cardAlt }}
+                  >
+                    <Ionicons name={full ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={full ? c.accent : c.muted} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontWeight: '500' }}>{e.name}</Text>
+                      <Muted>
+                        {done}/{e.sets ?? '–'} sets{e.reps ? ` · ${e.reps} reps` : ''}
+                      </Muted>
+                    </View>
+                    {e.id ? <IconBtn name="information-circle-outline" color={c.muted} onPress={() => setDetail(e.id!)} label="How to do it" /> : null}
+                  </Pressable>
+                );
+              })
+            ) : (
+              <Muted>No exercises on this day yet. Add them in My split.</Muted>
+            )
+          ) : null}
+          <Muted>Tap an exercise to log it below. Tomorrow the next day is suggested automatically.</Muted>
+        </Card>
+      ) : null}
+
       <Card>
         <H2>Log a set</H2>
-        <Field label="Exercise" value={exercise} onChangeText={setExercise} placeholder="Bench press" autoCapitalize="words" />
+        <Label>Exercise</Label>
+        <Row gap={8}>
+          <Pressable
+            onPress={() => setPicking(true)}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: c.input }}
+          >
+            <Ionicons name="search" size={16} color={c.muted} />
+            <Text style={{ color: exercise ? c.text : c.muted, flex: 1 }} numberOfLines={1}>
+              {exercise || 'Pick from 2,000+ exercises'}
+            </Text>
+          </Pressable>
+          {exerciseId ? <IconBtn name="information-circle-outline" color={c.accent} onPress={() => setDetail(exerciseId)} label="How to do it" /> : null}
+        </Row>
         {recent.length ? (
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {recent.map((e) => (
-              <Chip key={e} label={e} active={e.toLowerCase() === exercise.trim().toLowerCase()} onPress={() => setExercise(e)} />
+              <Chip key={e} label={e} active={e.toLowerCase() === exercise.trim().toLowerCase()} onPress={() => pick({ name: e, id: all.find((x) => x.exercise_name === e)?.exercise_id ?? undefined })} />
             ))}
           </Row>
         ) : null}
@@ -180,6 +299,8 @@ function Training({ date }: { date: string }) {
             ))}
         </Card>
       ) : null}
+      <ExercisePicker visible={picking} onClose={() => setPicking(false)} onPick={pick} recent={recent} />
+      <ExerciseDetail id={detail} onClose={() => setDetail(null)} />
     </>
   );
 }

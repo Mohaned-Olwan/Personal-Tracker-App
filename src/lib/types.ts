@@ -170,6 +170,7 @@ export type TrainingSet = {
   weight: number;
   reps: number;
   created_at: string;
+  exercise_id?: string | null;
 };
 
 export type SleepRow = {

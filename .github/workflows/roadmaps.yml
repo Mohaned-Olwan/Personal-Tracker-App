@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/roadmaps/**'
+      - 'scripts/exercises/**'
       - '.github/workflows/roadmaps.yml'
 
 permissions:
@@ -44,11 +45,18 @@ jobs:
             git clone -q --depth 1 --filter=blob:limit=200k https://github.com/microsoft/$r ms-$r
           done
           git clone -q --depth 1 https://github.com/jwasham/coding-interview-university coding-interview-university
+          # Exercise library: data only (the dataset's GIFs are (c) Gym visual and are not downloaded or copied)
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/hasaneyldrm/exercises-dataset exercises-dataset
+          (cd exercises-dataset && git sparse-checkout set data)
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/yuhonas/free-exercise-db free-exercise-db
+          (cd free-exercise-db && git sparse-checkout set dist)
           # roadmap.sh: names only (no file contents downloaded) - its license forbids reusing content
           git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/kamranahmedse/developer-roadmap roadmap-sh
 
       - name: Convert
-        run: node scripts/roadmaps/build.mjs sources out
+        run: |
+          node scripts/roadmaps/build.mjs sources out
+          node scripts/exercises/build.mjs sources out
 
       - name: Publish to roadmaps-data branch
         run: |
