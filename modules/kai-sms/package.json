@@ -1,0 +1,7 @@
+{
+  "name": "kai-sms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reads bank SMS from senders the user picks (Android only)",
+  "main": "index.ts"
+}

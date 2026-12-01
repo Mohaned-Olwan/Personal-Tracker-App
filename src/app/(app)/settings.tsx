@@ -20,6 +20,7 @@ import {
   Screen,
   Segmented,
 } from '@/components/ui';
+import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { replayTour } from '@/components/GuidedTour';
 import { toast } from '@/components/motion';
 import { DateField, fmt12, ListPicker, TimeField } from '@/components/pickers';
@@ -67,6 +68,7 @@ export default function Settings() {
       <ProfileSection p={p} save={save} />
       <DaySection p={p} save={save} />
       <RemindersSection p={p} save={save} latestWeight={latestWeight} />
+      {moduleOn(p, 'finance') ? <BankSmsSetup /> : null}
 
       <Card>
         <H2>Tracking</H2>

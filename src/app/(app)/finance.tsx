@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { chooseAsync } from '@/components/ChoiceHost';
+import { MoneyInbox } from '@/components/MoneyInbox';
 import { toast } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import {
@@ -41,21 +42,28 @@ function periodStart(p: Period): string | null {
   return null;
 }
 
-type Tab = 'money' | 'debts';
+type Tab = 'money' | 'inbox' | 'debts';
 
 export default function FinanceScreen() {
+  const { profile } = useAuth();
   const [tab, setTab] = useState<Tab>('money');
+  const [inboxCount, setInboxCount] = useState(0);
+  useLoader(async () => {
+    const { count } = await supabase.from('money_inbox').select('id', { count: 'exact', head: true }).in('status', ['pending', 'unparsed']);
+    setInboxCount(count ?? 0);
+  }, []);
   return (
     <Screen>
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'money', label: 'Income & spending' },
+          { value: 'money', label: 'Entries' },
+          { value: 'inbox', label: inboxCount ? `To review · ${inboxCount}` : profile?.sms_enabled ? 'To review' : 'From SMS' },
           { value: 'debts', label: 'Debts' },
         ]}
       />
-      {tab === 'money' ? <Finance /> : <Debts />}
+      {tab === 'money' ? <Finance /> : tab === 'inbox' ? <MoneyInbox onChanged={setInboxCount} /> : <Debts />}
     </Screen>
   );
 }

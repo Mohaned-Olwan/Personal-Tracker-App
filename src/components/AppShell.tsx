@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { GuidedTour, useTourSpot } from './GuidedTour';
 import { useCoachUnread } from '@/lib/coachStore';
 import { useNetStatus } from '@/lib/offline';
+import { useSmsAutoSync } from '@/lib/sms';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
 import { screenBg, solid, useTheme } from '@/lib/theme';
 
@@ -36,6 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const wide = width >= WIDE;
   const { profile } = useAuth();
+  useSmsAutoSync(!!profile?.sms_enabled, profile?.sms_senders);
 
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current; // 0 closed -> 1 open

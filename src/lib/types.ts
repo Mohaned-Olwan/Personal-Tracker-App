@@ -48,6 +48,9 @@ export type Profile = {
   longitude: number | null;
   // v3
   hidden_tabs: string[];
+  // bank SMS (optional)
+  sms_enabled: boolean;
+  sms_senders: string[];
   intro_seen: boolean;
   water_goal_ml: number;
   water_interval_min: number;
@@ -254,6 +257,24 @@ export type FinanceRow = {
   income: number;
   expenses: number;
   note: string | null;
+  created_at: string;
+};
+
+export type MoneyInbox = {
+  id: string;
+  source: 'android' | 'ios' | 'paste';
+  sender: string | null;
+  preview: string | null;
+  direction: 'in' | 'out' | null;
+  amount: number | null;
+  currency: string | null;
+  merchant: string | null;
+  card: string | null;
+  kind: string | null;
+  occurred_at: string;
+  parser: string | null;
+  status: 'pending' | 'added' | 'dismissed' | 'unparsed' | 'ignored';
+  finance_id: string | null;
   created_at: string;
 };
 
