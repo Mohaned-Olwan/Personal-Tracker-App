@@ -142,6 +142,7 @@ Deno.serve(async (req) => {
 
     const debug = url.searchParams.get('debug') === '1';
     const results: { status: string; amount?: number; direction?: string; merchant?: string; tpl?: string }[] = [];
+    const hashes: string[] = [];
     const patternCache = new Map<string, { id: string; regex: string | null; direction: string; currency: string | null; hits: number }[]>();
 
     for (const m of list) {
@@ -151,6 +152,7 @@ Deno.serve(async (req) => {
       const at = m.at ? new Date(typeof m.at === 'number' ? m.at : Date.parse(String(m.at))) : new Date();
       const occurred = Number.isNaN(at.getTime()) ? new Date() : at;
       const hash = await sha256(`${user.id}|${normalise(text)}|${m.at ? Math.floor(occurred.getTime() / 60000) : ''}`);
+      hashes.push(hash);
 
       let parsed: Parsed | null = parseSms(text);
       let parser = parsed ? 'rule' : '';
@@ -228,9 +230,20 @@ Deno.serve(async (req) => {
       );
       results.push(error ? { status: 'error' } : { status: 'pending', amount: parsed.amount, direction: parsed.direction, merchant: parsed.merchant });
     }
+    // "Import past messages": bring back items that were dismissed, or added and then deleted from Entries
+    let restored = 0;
+    if (body.reimport === true && hashes.length) {
+      const back = 'status.eq.dismissed,and(status.eq.added,finance_id.is.null)';
+      for (let i = 0; i < hashes.length; i += 50) {
+        const hs = hashes.slice(i, i + 50);
+        const r1 = await admin.from('money_inbox').update({ status: 'pending', finance_id: null }).eq('user_id', user.id).in('body_hash', hs).not('amount', 'is', null).or(back).select('id');
+        const r2 = await admin.from('money_inbox').update({ status: 'unparsed', finance_id: null }).eq('user_id', user.id).in('body_hash', hs).is('amount', null).or(back).select('id');
+        restored += (r1.data?.length ?? 0) + (r2.data?.length ?? 0);
+      }
+    }
     const added = results.filter((r) => r.status === 'pending').length;
     // Shortcuts shows this text when "Show result" is on
-    return json({ ok: true, added, unparsed: results.filter((r) => r.status === 'unparsed').length, results: user.via === 'key' && !debug ? undefined : results });
+    return json({ ok: true, added, restored, unparsed: results.filter((r) => r.status === 'unparsed').length, results: user.via === 'key' && !debug ? undefined : results });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }

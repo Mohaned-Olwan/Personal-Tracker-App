@@ -111,7 +111,7 @@ function AndroidSetup() {
     setBusy(true);
     try {
       const r = await importPast(picked, days);
-      toast(r.added || r.unparsed ? `${r.added} found, ${r.unparsed} to fill in. See Money → To review` : 'No transactions found', { icon: 'mail-unread' });
+      toast(r.read ? `Checked ${r.read} messages${r.restored ? `, ${r.restored} brought back` : ''}. See Money → To review` : 'No messages from these senders in that period', { icon: 'mail-unread' });
     } catch (e: any) {
       notify('Import failed', e?.message);
     } finally {
