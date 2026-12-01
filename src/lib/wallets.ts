@@ -1,0 +1,36 @@
+// Wallets: split Money into e.g. Spending and Savings. Bank SMS are routed by sender + card ending.
+import { supabase } from './supabase';
+
+export type SmsRule = { sender: string; cards: string[] }; // cards empty = every card from this sender
+export type Wallet = { id: string; name: string; color: string; icon: string; sms_rules: SmsRule[]; sort_order: number; created_at: string };
+
+export const WALLET_COLORS = ['#FACC15', '#34D399', '#38BDF8', '#A78BFA', '#F472B6', '#FB923C', '#94A3B8'];
+
+export async function loadWallets(): Promise<Wallet[]> {
+  const { data } = await supabase.from('wallets').select('*').order('sort_order').order('created_at');
+  return (data ?? []) as Wallet[];
+}
+
+const norm = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z0-9؀-ۿ]/g, '');
+
+/** Wallets whose SMS rules match this message (sender, and card ending when the rule lists cards). */
+export function walletsFor(sender: string | null, card: string | null, wallets: Wallet[]): Wallet[] {
+  const s = norm(sender);
+  if (!s) return [];
+  return wallets.filter((w) =>
+    (w.sms_rules ?? []).some((r) => norm(r.sender) === s && (!r.cards?.length || (!!card && r.cards.includes(card)))),
+  );
+}
+
+/** Senders and the card endings seen in their messages, for the wallet setup. */
+export async function knownCards(extraSenders: string[] = []): Promise<{ sender: string; cards: string[] }[]> {
+  const { data } = await supabase.from('money_inbox').select('sender,card').not('sender', 'is', null).limit(3000);
+  const map = new Map<string, Set<string>>();
+  for (const s of extraSenders) map.set(s, map.get(s) ?? new Set());
+  for (const r of (data ?? []) as { sender: string; card: string | null }[]) {
+    const set = map.get(r.sender) ?? new Set<string>();
+    if (r.card) set.add(r.card);
+    map.set(r.sender, set);
+  }
+  return [...map.entries()].map(([sender, cards]) => ({ sender, cards: [...cards].sort() })).sort((a, b) => a.sender.localeCompare(b.sender));
+}

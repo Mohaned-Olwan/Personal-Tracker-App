@@ -259,6 +259,7 @@ export type FinanceRow = {
   income: number;
   expenses: number;
   note: string | null;
+  wallet_id?: string | null;
   created_at: string;
 };
 
@@ -277,6 +278,7 @@ export type MoneyInbox = {
   parser: string | null;
   status: 'pending' | 'added' | 'dismissed' | 'unparsed' | 'ignored';
   finance_id: string | null;
+  wallet_id?: string | null;
   created_at: string;
 };
 

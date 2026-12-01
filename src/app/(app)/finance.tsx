@@ -1,13 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { chooseAsync } from '@/components/ChoiceHost';
 import { MoneyInbox } from '@/components/MoneyInbox';
+import { WalletDot, WalletManager, WalletPicker } from '@/components/WalletManager';
+import { loadWallets, type Wallet } from '@/lib/wallets';
 import { toast } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import {
   Btn,
   Card,
+  Chip,
   confirmAsync,
   DateStepper,
   Divider,
@@ -83,8 +86,12 @@ function Finance() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<FinanceRow | null>(null);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
+  const [wf, setWf] = useState<string>('all'); // wallet filter: 'all' | 'none' | wallet id
+  const [formWallet, setFormWallet] = useState<string | null>(null);
 
   const { refreshing, reload } = useLoader(async () => {
+    loadWallets().then(setWallets).catch(() => {});
     let q = supabase.from('finance').select('*').order('log_date', { ascending: false }).order('created_at', { ascending: false });
     const s = periodStart(period, monthStart);
     if (s) q = q.gte('log_date', s);
@@ -92,8 +99,10 @@ function Finance() {
     setRows(must(await q.limit(1000)));
   }, [period, monthStart]);
 
-  const totalIn = sum(rows, (r) => r.income);
-  const totalOut = sum(rows, (r) => r.expenses);
+  const shown = wf === 'all' ? rows : rows.filter((r) => (wf === 'none' ? !r.wallet_id : r.wallet_id === wf));
+  const walletOf = (id?: string | null) => wallets.find((w) => w.id === id);
+  const totalIn = sum(shown, (r) => r.income);
+  const totalOut = sum(shown, (r) => r.expenses);
   const net = totalIn - totalOut;
 
   const save = async () => {
@@ -101,7 +110,7 @@ function Finance() {
     const e = num(expenses);
     if (!i && !e) return notify('Enter income or an expense');
     setBusy(true);
-    const row = { log_date: date, income: i, expenses: e, note: note.trim() || null };
+    const row = { log_date: date, income: i, expenses: e, note: note.trim() || null, wallet_id: wallets.length ? formWallet : (editing?.wallet_id ?? null) };
     const { error } = editing
       ? await supabase.from('finance').update(row).eq('id', editing.id)
       : await supabase.from('finance').insert({ ...row, user_id: session!.user.id });
@@ -118,6 +127,7 @@ function Finance() {
     setExpenses('');
     setNote('');
     setDate(today());
+    setFormWallet(wf !== 'all' && wf !== 'none' ? wf : null);
   };
   const startEdit = (r: FinanceRow) => {
     setEditing(r);
@@ -125,6 +135,7 @@ function Finance() {
     setIncome(r.income ? String(r.income) : '');
     setExpenses(r.expenses ? String(r.expenses) : '');
     setNote(r.note ?? '');
+    setFormWallet(r.wallet_id ?? null);
   };
 
   const remove = async (r: FinanceRow) => {
@@ -138,6 +149,13 @@ function Finance() {
 
   return (
     <>
+      {wallets.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip label="All wallets" active={wf === 'all'} onPress={() => setWf('all')} />
+          {wallets.map((w) => <Chip key={w.id} label={w.name} active={wf === w.id} onPress={() => { setWf(w.id); if (!editing) setFormWallet(w.id); }} />)}
+          {rows.some((r) => !r.wallet_id) ? <Chip label="No wallet" active={wf === 'none'} onPress={() => setWf('none')} /> : null}
+        </ScrollView>
+      ) : null}
       <Segmented<Period>
         value={period}
         onChange={setPeriod}
@@ -166,21 +184,25 @@ function Finance() {
           <Field containerStyle={{ flex: 1 }} label="Expenses" value={expenses} onChangeText={setExpenses} keyboardType="decimal-pad" placeholder="0" />
         </Row>
         <Field label="Note" value={note} onChangeText={setNote} placeholder="Salary, groceries, delivery…" />
+        <WalletPicker wallets={wallets} value={formWallet} onChange={setFormWallet} />
         <Btn title={editing ? 'Save changes' : 'Save'} onPress={save} loading={busy} />
       </Card>
 
       <Card>
         <H2>Entries</H2>
-        {rows.length ? <Muted>Tap an entry to edit it</Muted> : null}
-        {rows.length === 0 ? <Empty text="No entries in this period" icon="cash-outline" /> : null}
-        {rows.map((r, i) => (
+        {shown.length ? <Muted>Tap an entry to edit it</Muted> : null}
+        {shown.length === 0 ? <Empty text="No entries in this period" icon="cash-outline" /> : null}
+        {shown.map((r, i) => (
           <View key={r.id}>
             {i > 0 ? <Divider /> : null}
             <Row style={editing?.id === r.id ? { backgroundColor: tint(c.accent, 0.08), borderRadius: 8 } : undefined}>
               <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => startEdit(r)} accessibilityLabel="Edit entry">
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '500' }}>{r.note || (r.income ? 'Income' : 'Expense')}</Text>
-                <Muted>{prettyDate(r.log_date)}</Muted>
+                <Row gap={6}>
+                  {walletOf(r.wallet_id) ? <WalletDot color={walletOf(r.wallet_id)!.color} /> : null}
+                  <Muted>{prettyDate(r.log_date)}{walletOf(r.wallet_id) && wf === 'all' ? ` · ${walletOf(r.wallet_id)!.name}` : ''}</Muted>
+                </Row>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 {r.income ? <Text style={{ color: c.accent, fontWeight: '600' }}>+{fmtMoney(r.income)}</Text> : null}
@@ -196,6 +218,8 @@ function Finance() {
         monthStart={monthStart}
         setMonthStart={(n) => updateProfile({ money_month_start: n }).catch((e) => notify('Could not save', e?.message))}
         onDeleted={reload}
+        wallets={wallets}
+        onWallets={() => loadWallets().then(setWallets)}
       />
       <Btn title="Refresh" variant="ghost" icon="refresh" onPress={reload} />
     </>
@@ -203,7 +227,7 @@ function Finance() {
 }
 
 /* ---------------- Money month + bulk delete ---------------- */
-function MoneyManage({ monthStart, setMonthStart, onDeleted }: { monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void }) {
+function MoneyManage({ monthStart, setMonthStart, onDeleted, wallets, onWallets }: { monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void; wallets: Wallet[]; onWallets: () => void }) {
   const c = useTheme();
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
@@ -244,6 +268,9 @@ function MoneyManage({ monthStart, setMonthStart, onDeleted }: { monthStart: num
       </Pressable>
       {open ? (
         <>
+          <Text style={{ color: c.text, fontWeight: '600' }}>Wallets</Text>
+          <WalletManager wallets={wallets} onChanged={onWallets} />
+          <Divider />
           <Text style={{ color: c.text, fontWeight: '600' }}>Your money month</Text>
           <Muted>Start your month on payday so "This month" matches your salary cycle.</Muted>
           <Row style={{ justifyContent: 'center' }} gap={20}>
