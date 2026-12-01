@@ -10,6 +10,7 @@ import { ReminderSync } from '@/components/ReminderSync';
 import { Loading } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { baseUrl } from '@/lib/reminders';
+import { supabase } from '@/lib/supabase';
 import { THEMES, ThemeProvider, useTheme, useThemeControl, type ThemeId } from '@/lib/theme';
 
 /** When the profile loads, adopt the theme saved on it (once per sign-in). */
@@ -118,6 +119,25 @@ export default function RootLayout() {
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
   const msg = String(error?.message ?? error);
   const isLoadError = /loading (css )?chunk|dynamically imported module|importing a module script|failed to fetch|unknown module|loading module/i.test(msg);
+  // send the crash details so it can be fixed (best effort, never blocks the screen)
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) return;
+        await supabase.from('app_errors').insert({
+          user_id: data.session.user.id,
+          message: msg.slice(0, 500),
+          stack: String(error?.stack ?? '').slice(0, 4000),
+          url: Platform.OS === 'web' ? window.location.href : null,
+          platform: Platform.OS,
+          user_agent: Platform.OS === 'web' ? navigator.userAgent : null,
+        });
+      } catch {
+        /* ignore */
+      }
+    })();
+  }, [msg, error]);
   useEffect(() => {
     if (Platform.OS !== 'web' || !isLoadError) return;
     try {
