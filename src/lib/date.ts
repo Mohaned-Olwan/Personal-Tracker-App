@@ -84,6 +84,15 @@ export function startOfMonth(ymd: string = today()): string {
   return toYMD(new Date(d.getFullYear(), d.getMonth(), 1));
 }
 
+/** A money month that starts on `startDay` (1-28), e.g. salary day 25 → 25 Nov – 24 Dec. */
+export function fiscalMonth(startDay = 1, ymd: string = today()): { start: string; end: string } {
+  const d = fromYMD(ymd);
+  const sd = Math.min(28, Math.max(1, startDay || 1));
+  const start = d.getDate() >= sd ? new Date(d.getFullYear(), d.getMonth(), sd) : new Date(d.getFullYear(), d.getMonth() - 1, sd);
+  const next = new Date(start.getFullYear(), start.getMonth() + 1, sd);
+  return { start: toYMD(start), end: addDays(toYMD(next), -1) };
+}
+
 /** "23:30" or "23:30:00" -> "23:30:00"; returns null if invalid. */
 export function normalizeTime(s: string): string | null {
   const m = s.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);

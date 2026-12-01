@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { AreaChart, BarChart, ProgressRing } from '@/components/charts';
 import { Card, H2, Muted, Row, Screen, Segmented } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { lastNDays, prettyDate, today, weekday } from '@/lib/date';
+import { addDays, diffDays, lastNDays, prettyDate, toYMD, today, weekday } from '@/lib/date';
 import { moduleOn, type ModuleKey } from '@/lib/nav';
 import { periodDaySet } from '@/lib/reminders';
 import { fmtCompact, fmtMoney, prayersDone, sum } from '@/lib/stats';
@@ -15,21 +15,26 @@ import { isDueOn } from '@/lib/habitSchedule';
 import type { Habit, PrayerRow } from '@/lib/types';
 import { useLoader } from '@/lib/useLoader';
 
-type Range = 7 | 30 | 90;
+type Range = 7 | 30 | 90 | 0; // 0 = everything since the start date
 type Rows = Record<string, any[]>;
 
 export default function Insights() {
   const c = useTheme();
-  const { profile } = useAuth();
+  const { profile, session } = useAuth();
   const p = profile!;
   const [range, setRange] = useState<Range>(30);
+  // Insights only count data from this date: the user's choice, or the day they signed up.
+  const start = p.insights_start_date ?? (session?.user.created_at ? toYMD(new Date(session.user.created_at)) : '2000-01-01');
+  const n = range || Math.min(366, Math.max(1, diffDays(today(), start) + 1));
   const [r, setR] = useState<Rows>({});
   const on = (k: ModuleKey) => moduleOn(p, k);
-  const days = lastNDays(range);
-  const prev = lastNDays(range, days[0]).slice(0, -1); // the same-length period before
+  const raw = lastNDays(n);
+  const days = raw.filter((d) => d >= start);
+  const prev = range ? lastNDays(n, addDays(raw[0], -1)).filter((d) => d >= start) : []; // the same-length period before
+  const span = Math.max(1, days.length);
 
   useLoader(async () => {
-    const from = lastNDays(range * 2)[0];
+    const from = prev[0] ?? days[0] ?? today();
     const q = (t: string, cols: string) => supabase.from(t).select(cols).gte('log_date', from).limit(5000);
     const [calories, water, sleep, training, habits, hlogs, body, finance, prayers, meds, mlogs, tasks, cycles] = await Promise.all([
       q('calories', 'log_date,calories,protein'),
@@ -43,7 +48,7 @@ export default function Insights() {
       q('prayers', '*'),
       supabase.from('medications').select('id,times,start_date,end_date,is_active'),
       q('med_logs', 'log_date,med_id'),
-      supabase.from('tasks').select('is_completed,completed_at,created_at').gte('created_at', new Date(Date.now() - range * 2 * 86400_000).toISOString()),
+      supabase.from('tasks').select('is_completed,completed_at,created_at').gte('created_at', new Date(from + 'T00:00:00').toISOString()),
       p.gender === 'female' ? supabase.from('period_cycles').select('start_date,end_date') : Promise.resolve({ data: [] }),
     ]);
     setR({
@@ -51,7 +56,7 @@ export default function Insights() {
       habits: habits.data ?? [], hlogs: hlogs.data ?? [], body: body.data ?? [], finance: finance.data ?? [],
       prayers: prayers.data ?? [], meds: meds.data ?? [], mlogs: mlogs.data ?? [], tasks: tasks.data ?? [], cycles: cycles.data ?? [],
     });
-  }, [range]);
+  }, [range, start]);
 
   const by = (rows: any[] | undefined, ds: string[], f: (x: any) => number) =>
     ds.map((d) => sum((rows ?? []).filter((x) => x.log_date === d), f));
@@ -109,7 +114,7 @@ export default function Insights() {
   const medExpected = sum(r.meds ?? [], (m) => days.filter((d) => d >= m.start_date && (!m.end_date || d <= m.end_date) && d <= today()).length * (m.times?.length ?? 0));
   const medTaken = (r.mlogs ?? []).filter((l) => days.includes(l.log_date)).length;
   // tasks
-  const since = new Date(Date.now() - range * 86400_000).toISOString();
+  const since = new Date((days[0] ?? today()) + 'T00:00:00').toISOString();
   const tasksDone = (r.tasks ?? []).filter((t) => t.is_completed && t.completed_at >= since).length;
   const tasksAdded = (r.tasks ?? []).filter((t) => t.created_at >= since).length;
 
@@ -124,7 +129,7 @@ export default function Insights() {
         <Text style={{ color: c.muted, fontSize: 12 }}>
           {up ? '+' : ''}
           {diff.toFixed(digits)}
-          {unit} vs previous {range} days
+          {unit} vs previous {n} days
         </Text>
       </Row>
     );
@@ -142,7 +147,7 @@ export default function Insights() {
   }
   if (on('nutrition') && p.calories_target) {
     const a = avgLogged(kcal);
-    if (a) notes.push({ good: Math.abs(a - p.calories_target) / p.calories_target < 0.1, text: `Calories ${Math.round(a)}/day vs target ${p.calories_target} · logged ${foodDays}/${range} days` });
+    if (a) notes.push({ good: Math.abs(a - p.calories_target) / p.calories_target < 0.1, text: `Calories ${Math.round(a)}/day vs target ${p.calories_target} · logged ${foodDays}/${span} days` });
   }
   if (on('habits') && nHabits) notes.push({ good: habitAvg >= 0.7, text: `Habits: ${Math.round(habitAvg * 100)}% completion` });
   if (on('meds') && medExpected) notes.push({ good: medTaken / medExpected >= 0.9, text: `Medicines: ${Math.round((medTaken / medExpected) * 100)}% of doses taken` });
@@ -157,8 +162,15 @@ export default function Insights() {
           { value: '7', label: '7 days' },
           { value: '30', label: '30 days' },
           { value: '90', label: '90 days' },
+          { value: '0', label: 'All' },
         ]}
       />
+      <Row gap={6}>
+        <Muted style={{ flex: 1 }}>
+          Counting from {prettyDate(start)}{p.insights_start_date ? '' : ' (when you joined)'}{days.length < n ? ` · ${days.length} ${days.length === 1 ? 'day' : 'days'} so far` : ''}
+        </Muted>
+        <Text onPress={() => router.push('/settings' as never)} style={{ color: c.accent, fontWeight: '600', fontSize: 13 }}>Change</Text>
+      </Row>
 
       {notes.length ? (
         <Card>
@@ -170,7 +182,7 @@ export default function Insights() {
             </Row>
           ))}
           {on('coach') ? (
-            <Text onPress={() => router.push({ pathname: '/coach', params: { q: `Review my last ${range} days and give me the 3 most important fixes.` } } as never)} style={{ color: c.accent, fontWeight: '600' }}>
+            <Text onPress={() => router.push({ pathname: '/coach', params: { q: `Review my last ${span} days and give me the 3 most important fixes.` } } as never)} style={{ color: c.accent, fontWeight: '600' }}>
               Ask Kai for a full review →
             </Text>
           ) : null}
@@ -182,10 +194,10 @@ export default function Insights() {
         <H2>Consistency</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', gap: 12 }}>
           {on('habits') && nHabits ? <Gauge label="Habits" v={habitAvg} color="#FF9F0A" /> : null}
-          {on('nutrition') ? <Gauge label="Food logged" v={foodDays / range} color={c.accent} /> : null}
+          {on('nutrition') ? <Gauge label="Food logged" v={foodDays / span} color={c.accent} /> : null}
           {on('meds') && medExpected ? <Gauge label="Medicines" v={medTaken / medExpected} color="#F472B6" /> : null}
           {on('prayers') && prayerDays.length ? <Gauge label="Prayers" v={prayerPct} color="#2DD4A3" /> : null}
-          {on('training') ? <Gauge label="Train days" v={trainDays / range} color="#818CF8" sub={`${trainDays} days`} /> : null}
+          {on('training') ? <Gauge label="Train days" v={trainDays / span} color="#818CF8" sub={`${trainDays} days`} /> : null}
         </View>
       </Card>
 

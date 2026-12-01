@@ -67,6 +67,7 @@ export default function Settings() {
       {moduleOn(p, 'nutrition') ? <TargetsSection p={p} latestWeight={latestWeight} save={save} /> : null}
       <ProfileSection p={p} save={save} />
       <DaySection p={p} save={save} />
+      {moduleOn(p, 'insights') ? <InsightsStartSection p={p} save={save} /> : null}
       <RemindersSection p={p} save={save} latestWeight={latestWeight} />
       {moduleOn(p, 'finance') ? <BankSmsSetup /> : null}
 
@@ -420,6 +421,25 @@ function DaySection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, m
         }}
       />
       {tz !== device ? <Btn small title={`Use this device's zone (${device})`} variant="ghost" onPress={() => { setTz(device); save({ timezone: device }, 'Time zone saved'); }} /> : null}
+    </Card>
+  );
+}
+
+/* ---------------- Insights start date ---------------- */
+function InsightsStartSection({ p, save }: { p: Profile; save: (patch: Partial<Profile>, msg?: string) => Promise<void> }) {
+  const { session } = useAuth();
+  const joined = session?.user.created_at ? new Date(session.user.created_at).toISOString().slice(0, 10) : null;
+  const value = p.insights_start_date ?? joined;
+  return (
+    <Card>
+      <H2>Insights start date</H2>
+      <Muted>Insights only count what you logged from this day on. Handy if your early data was messy or you're starting fresh.</Muted>
+      <DateField label="Count from" value={value} onChange={(d) => d && save({ insights_start_date: d }, `Insights now start ${prettyDate(d)}`)} />
+      {p.insights_start_date ? (
+        <Btn small variant="ghost" title={joined ? `Use my sign-up date (${prettyDate(joined)})` : 'Use my sign-up date'} onPress={() => save({ insights_start_date: null }, 'Insights start from your sign-up date')} />
+      ) : (
+        <Muted style={{ fontSize: 12 }}>Default: the day you signed up.</Muted>
+      )}
     </Card>
   );
 }

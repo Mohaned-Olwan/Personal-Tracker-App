@@ -24,7 +24,7 @@ import {
   Stat,
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { addDays, prettyDate, startOfMonth, today } from '@/lib/date';
+import { addDays, fiscalMonth, prettyDate, today } from '@/lib/date';
 import { fmtMoney, sum } from '@/lib/stats';
 import { uuid } from '@/lib/offline';
 import { supabase } from '@/lib/supabase';
@@ -34,13 +34,15 @@ import { must, useLoader } from '@/lib/useLoader';
 
 type Period = '7d' | '30d' | 'month' | 'all';
 
-function periodStart(p: Period): string | null {
+function periodStart(p: Period, monthStart: number): string | null {
   const t = today();
   if (p === '7d') return addDays(t, -6);
   if (p === '30d') return addDays(t, -29);
-  if (p === 'month') return startOfMonth(t);
+  if (p === 'month') return fiscalMonth(monthStart, t).start;
   return null;
 }
+const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+const short = (ymd: string) => new Date(ymd + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 type Tab = 'money' | 'inbox' | 'debts';
 
@@ -70,7 +72,9 @@ export default function FinanceScreen() {
 
 function Finance() {
   const c = useTheme();
-  const { session } = useAuth();
+  const { session, profile, updateProfile } = useAuth();
+  const monthStart = profile?.money_month_start ?? 1;
+  const fm = fiscalMonth(monthStart);
   const [period, setPeriod] = useState<Period>('month');
   const [rows, setRows] = useState<FinanceRow[]>([]);
   const [date, setDate] = useState(today());
@@ -82,10 +86,11 @@ function Finance() {
 
   const { refreshing, reload } = useLoader(async () => {
     let q = supabase.from('finance').select('*').order('log_date', { ascending: false }).order('created_at', { ascending: false });
-    const s = periodStart(period);
+    const s = periodStart(period, monthStart);
     if (s) q = q.gte('log_date', s);
+    if (period === 'month') q = q.lte('log_date', fm.end);
     setRows(must(await q.limit(1000)));
-  }, [period]);
+  }, [period, monthStart]);
 
   const totalIn = sum(rows, (r) => r.income);
   const totalOut = sum(rows, (r) => r.expenses);
@@ -143,6 +148,7 @@ function Finance() {
           { value: 'all', label: 'All' },
         ]}
       />
+      {period === 'month' ? <Muted>Money month: {short(fm.start)} – {short(fm.end)}{monthStart === 1 ? '' : ` (starts on the ${ord(monthStart)})`}</Muted> : null}
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Income" value={fmtMoney(totalIn)} icon="arrow-down-circle-outline" tone="good" />
         <Stat label="Expenses" value={fmtMoney(totalOut)} icon="arrow-up-circle-outline" tone="bad" />
@@ -186,8 +192,85 @@ function Finance() {
           </View>
         ))}
       </Card>
+      <MoneyManage
+        monthStart={monthStart}
+        setMonthStart={(n) => updateProfile({ money_month_start: n }).catch((e) => notify('Could not save', e?.message))}
+        onDeleted={reload}
+      />
       <Btn title="Refresh" variant="ghost" icon="refresh" onPress={reload} />
     </>
+  );
+}
+
+/* ---------------- Money month + bulk delete ---------------- */
+function MoneyManage({ monthStart, setMonthStart, onDeleted }: { monthStart: number; setMonthStart: (n: number) => void; onDeleted: () => void }) {
+  const c = useTheme();
+  const { session } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fm = fiscalMonth(monthStart);
+
+  const del = async (all: boolean) => {
+    if (!all && (!from || !to)) return notify('Pick both dates first');
+    const a = !all && from! > to! ? to! : from!;
+    const b = !all && from! > to! ? from! : to!;
+    let cq = supabase.from('finance').select('id', { count: 'exact', head: true }).eq('user_id', session!.user.id);
+    if (!all) cq = cq.gte('log_date', a).lte('log_date', b);
+    const { count } = await cq;
+    if (!count) return notify(all ? 'No entries to delete' : 'No entries in that range');
+    const what = all ? `all ${count} money entries` : `${count} ${count === 1 ? 'entry' : 'entries'} from ${prettyDate(a)} to ${prettyDate(b)}`;
+    if (!(await confirmAsync(`Delete ${what}?`, 'This can’t be undone. Debts linked to these entries stay, they just lose the link.', 'Delete'))) return;
+    setBusy(true);
+    let dq = supabase.from('finance').delete().eq('user_id', session!.user.id);
+    if (!all) dq = dq.gte('log_date', a).lte('log_date', b);
+    const { error } = await dq;
+    setBusy(false);
+    if (error) return notify('Delete failed', error.message);
+    toast(`Deleted ${count} ${count === 1 ? 'entry' : 'entries'}`, { icon: 'trash' });
+    setFrom(null);
+    setTo(null);
+    onDeleted();
+  };
+
+  return (
+    <Card>
+      <Pressable onPress={() => setOpen(!open)}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H2>Money settings</H2>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={c.muted} />
+        </Row>
+      </Pressable>
+      {open ? (
+        <>
+          <Text style={{ color: c.text, fontWeight: '600' }}>Your money month</Text>
+          <Muted>Start your month on payday so "This month" matches your salary cycle.</Muted>
+          <Row style={{ justifyContent: 'center' }} gap={20}>
+            <IconBtn name="remove-circle-outline" size={30} color={c.text} onPress={() => monthStart > 1 && setMonthStart(monthStart - 1)} label="Earlier day" />
+            <View style={{ minWidth: 150, alignItems: 'center' }}>
+              <Text style={{ color: c.text, fontSize: 22, fontWeight: '600' }}>Starts on the {ord(monthStart)}</Text>
+              <Muted>{short(fm.start)} – {short(fm.end)}</Muted>
+            </View>
+            <IconBtn name="add-circle-outline" size={30} color={c.text} onPress={() => monthStart < 28 && setMonthStart(monthStart + 1)} label="Later day" />
+          </Row>
+          {monthStart !== 1 ? <Btn small variant="ghost" title="Back to calendar month (1st)" onPress={() => setMonthStart(1)} /> : null}
+
+          <Divider />
+          <Text style={{ color: c.text, fontWeight: '600' }}>Delete entries</Text>
+          <Row gap={8}>
+            <View style={{ flex: 1 }}><DateField label="From" value={from} onChange={setFrom} /></View>
+            <View style={{ flex: 1 }}><DateField label="To" value={to} onChange={setTo} /></View>
+          </Row>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            <Btn small variant="ghost" title="This money month" onPress={() => { setFrom(fm.start); setTo(fm.end); }} />
+            <Btn small variant="ghost" title="Last money month" onPress={() => { const p = fiscalMonth(monthStart, addDays(fm.start, -1)); setFrom(p.start); setTo(p.end); }} />
+          </Row>
+          <Btn title="Delete entries in this range" icon="trash-outline" variant="danger" onPress={() => del(false)} disabled={busy || !from || !to} />
+          <Btn small title="Delete ALL money entries" variant="ghost" onPress={() => del(true)} disabled={busy} />
+        </>
+      ) : null}
+    </Card>
   );
 }
 

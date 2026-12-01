@@ -51,6 +51,8 @@ export type Profile = {
   // bank SMS (optional)
   sms_enabled: boolean;
   sms_senders: string[];
+  money_month_start: number;
+  insights_start_date: string | null;
   intro_seen: boolean;
   water_goal_ml: number;
   water_interval_min: number;
