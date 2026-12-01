@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { ProgressRing } from '@/components/charts';
 import { toast } from '@/components/motion';
 import { DateField, fmt12, TimeField } from '@/components/pickers';
@@ -27,7 +28,7 @@ export default function Meds() {
   const [editing, setEditing] = useState<Partial<Medication> | null>(null);
   const isToday = date === calendarToday();
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const [m, l] = await Promise.all([
       supabase.from('medications').select('*').order('created_at'),
       supabase.from('med_logs').select('*').gte('log_date', [lastNDays(30)[0], date].sort()[0]),
@@ -72,7 +73,7 @@ export default function Meds() {
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <Row style={{ justifyContent: 'space-between' }}>
         <IconBtn name="chevron-back" color={c.text} onPress={() => setDate(addDays(date, -1))} />
         <Text style={{ color: c.text, fontWeight: '600', fontSize: 16 }}>{isToday ? 'Today' : prettyDate(date)}</Text>

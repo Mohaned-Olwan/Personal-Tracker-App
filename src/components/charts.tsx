@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import Reanimated, { useAnimatedProps, useSharedValue, withSpring } from 'react-native-reanimated';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { tint, useTheme } from '@/lib/theme';
-import { useCountUp } from './motion';
+import { useReduceMotion } from './motion';
+
+const AnimatedCircle = Reanimated.createAnimatedComponent(Circle);
 
 /** Smooth progress ring that animates to its value. */
 export function ProgressRing({
@@ -21,15 +25,25 @@ export function ProgressRing({
   children?: React.ReactNode;
 }) {
   const c = useTheme();
-  const p = useCountUp(Math.max(0, Math.min(1, progress)) * 1000, 900) / 1000;
+  const reduce = useReduceMotion();
+  const target = Math.max(0, Math.min(1, progress));
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const col = color ?? c.accent;
+  const p = useSharedValue(reduce ? target : 0);
+  useEffect(() => {
+    p.value = reduce ? target : withSpring(target, { damping: 20, stiffness: 90, overshootClamping: true });
+  }, [target, reduce, p]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: circ * (1 - p.value) }));
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(target * 100) }}
+      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+    >
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={track ?? tint(col, 0.15)} strokeWidth={stroke} fill="none" />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -38,7 +52,7 @@ export function ProgressRing({
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={circ * (1 - p)}
+          animatedProps={props}
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>

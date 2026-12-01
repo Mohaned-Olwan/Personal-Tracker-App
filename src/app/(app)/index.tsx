@@ -1,9 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View , StyleSheet } from 'react-native';
+import { Text } from '@/components/typography';
 import { ProgressRing } from '@/components/charts';
-import { CountUp, FadeIn, tap, toast } from '@/components/motion';
+import { Celebrate, CountUp, FadeIn, tap, toast } from '@/components/motion';
+import { LinearGradient } from 'expo-linear-gradient';
 import { fmt12 } from '@/components/pickers';
 import { Card, H2, Muted, notify, Progress, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -70,7 +73,7 @@ export default function Home() {
   const [d, setD] = useState<Data>(EMPTY);
   const on = (k: ModuleKey) => moduleOn(p, k);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const month = t.slice(0, 7) + '-01';
     const [meals, water, habits, hlogs, meds, mlogs, tasks, prayers, sleep, weights, fin, debts, cycles, stops, stopLogs, ctx, lroads, lprog] =
       await Promise.all([
@@ -262,12 +265,23 @@ export default function Home() {
         value={fmtMoney(d.monthNet)} sub={owedToMe || iOwe ? `owed to you ${fmtMoney(owedToMe)} · you owe ${fmtMoney(iOwe)}` : 'net this month'} />,
     );
 
+  // daily goal reached (score hits 100% while you're here): a small burst + success haptic
+  const [doneAll, setDoneAll] = useState(0);
+  const prevScore = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (prevScore.current != null && prevScore.current < 1 && score >= 1) setDoneAll((n) => n + 1);
+    if (!loading) prevScore.current = score;
+  }, [score, loading]);
+
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
 
       {/* Hero */}
       <FadeIn>
-        <View style={{ borderRadius: 16, padding: 20, gap: 16, backgroundColor: c.card, borderWidth: 1, borderColor: c.border }}>
+        <View style={{ borderRadius: 16, padding: 20, gap: 16, backgroundColor: c.card, borderWidth: 1, borderColor: tint(c.accent, 0.22), overflow: 'hidden' }}>
+          {/* key card: a soft accent wash from the top-left corner */}
+          <LinearGradient pointerEvents="none" colors={[tint(c.accent, c.dark ? 0.12 : 0.08), tint(c.accent, 0)]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 0.9 }} style={StyleSheet.absoluteFill} />
+          <Celebrate id={doneAll} />
           <Row gap={16} style={{ alignItems: 'center' }}>
             <View style={{ flex: 1, gap: 4 }}>
               <Muted>{p.name?.split(' ')[0] ?? 'Today'}'s day</Muted>
@@ -275,7 +289,7 @@ export default function Home() {
             </View>
             <ProgressRing size={86} stroke={9} progress={score}>
               <CountUp value={Math.round(score * 100)} suffix="%" style={{ color: c.text, fontSize: 20, fontWeight: '500' }} />
-              <Text style={{ color: c.muted, fontSize: 10, fontWeight: '500' }}>today</Text>
+              <Text style={{ color: c.muted, fontSize: 12, fontWeight: '500' }}>today</Text>
             </ProgressRing>
           </Row>
           {on('coach') ? (
@@ -292,7 +306,7 @@ export default function Home() {
 
       {/* Quick actions */}
       <FadeIn>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ChipRow>
           {on('water') ? <Quick icon="water" label="+250 ml" onPress={() => addWater(250)} /> : null}
           {on('water') ? <Quick icon="water-outline" label="+500 ml" onPress={() => addWater(500)} /> : null}
           {on('nutrition') ? <Quick icon="restaurant-outline" label="Log meal" onPress={() => go('/nutrition')} /> : null}
@@ -301,7 +315,7 @@ export default function Home() {
           {on('body') ? <Quick icon="scale-outline" label="Weigh in" onPress={() => go('/body')} /> : null}
           {on('sleep') ? <Quick icon="moon-outline" label="Log sleep" onPress={() => go('/sleep')} /> : null}
           {on('notes') ? <Quick icon="create-outline" label="Note" onPress={() => go('/notes')} /> : null}
-        </ScrollView>
+        </ChipRow>
       </FadeIn>
 
       {/* Up next */}

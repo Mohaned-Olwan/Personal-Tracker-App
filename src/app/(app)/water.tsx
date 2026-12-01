@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { BarChart } from '@/components/charts';
 import { CountUp, tap, toast } from '@/components/motion';
 import { fmt12 } from '@/components/pickers';
@@ -29,7 +30,7 @@ export default function Water() {
   const goal = profile?.water_goal_ml ?? 2500;
   const days = lastNDays(14);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const from = [days[0], date].sort()[0];
     const res = await supabase.from('water_logs').select('*').gte('log_date', from).order('created_at');
     setLogs(must(res));
@@ -72,7 +73,7 @@ export default function Water() {
   })();
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <WithGear onGear={() => setGear(true)}>
         <DateStepper date={date} onChange={setDate} />
       </WithGear>

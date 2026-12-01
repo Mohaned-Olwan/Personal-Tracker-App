@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "scheme": "personaltracker",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#000000",
+    "backgroundColor": "#08080A",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mohanedolwan.personaltracker"
@@ -16,7 +16,7 @@
       "package": "com.mohanedolwan.personaltracker",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#08080A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -46,7 +46,7 @@
       "shortName": "Kai",
       "description": "Kai: The Personal Tracker. Nutrition, habits, training, sleep, tasks, finance and an AI coach in one place.",
       "themeColor": "#0A0E13",
-      "backgroundColor": "#000000",
+      "backgroundColor": "#08080A",
       "lang": "en"
     },
     "plugins": [
@@ -58,7 +58,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#08080A"
         }
       ],
       [

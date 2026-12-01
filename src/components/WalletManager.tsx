@@ -1,8 +1,10 @@
 // Money settings → Wallets: create wallets (e.g. Spending, Savings) and pick which bank SMS go to each,
 // by sender and card ending (several cards per wallet allowed).
+import { ChipRow } from '@/components/ChipRow';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { Btn, Chip, confirmAsync, Field, Muted, notify, Row } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -16,12 +18,13 @@ export function WalletDot({ color, size = 8 }: { color: string; size?: number })
 
 /** Chip row to pick one wallet (or none). */
 export function WalletPicker({ wallets, value, onChange, allowNone = true }: { wallets: Wallet[]; value: string | null; onChange: (id: string | null) => void; allowNone?: boolean }) {
+  const c = useTheme();
   if (!wallets.length) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+    <ChipRow fadeColor={c.gradient ? undefined : c.card}>
       {allowNone ? <Chip label="No wallet" active={value === null} onPress={() => onChange(null)} /> : null}
       {wallets.map((w) => <Chip key={w.id} label={w.name} active={value === w.id} onPress={() => onChange(w.id)} />)}
-    </ScrollView>
+    </ChipRow>
   );
 }
 

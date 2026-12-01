@@ -1,7 +1,9 @@
 // Money → "To review": transactions read from bank SMS. Nothing is added to income/spending until the user taps Add.
+import { ChipRow } from '@/components/ChipRow';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { WalletPicker } from '@/components/WalletManager';
 import { loadWallets, walletsFor, type Wallet } from '@/lib/wallets';
@@ -182,11 +184,11 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
 
       {syncing ? <Muted>Checking new bank messages…</Muted> : null}
       {wallets.length && items?.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ChipRow>
           <Chip label={`All · ${items.length}`} active={wf === 'all'} onPress={() => setWf('all')} />
           {wallets.map((w) => <Chip key={w.id} label={`${w.name} · ${countFor(w.id)}`} active={wf === w.id} onPress={() => setWf(w.id)} />)}
           {countFor('none') ? <Chip label={`No wallet · ${countFor('none')}`} active={wf === 'none'} onPress={() => setWf('none')} /> : null}
-        </ScrollView>
+        </ChipRow>
       ) : null}
       {items && !items.length ? <Empty text="Nothing to review. New bank messages will show up here" icon="checkmark-done-outline" /> : null}
       {items?.length && !shown.length ? <Empty text="Nothing to review in this wallet" icon="checkmark-done-outline" /> : null}

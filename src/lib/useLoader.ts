@@ -1,5 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { toast } from '@/components/motion';
+
+let lastToast = 0;
 
 /**
  * Runs `load` whenever the screen gains focus and whenever `deps` change.
@@ -8,14 +11,22 @@ import { useCallback, useRef, useState } from 'react';
 export function useLoader(load: () => Promise<void>, deps: unknown[]) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
 
   const run = useCallback(async () => {
     try {
       await loadRef.current();
+      setError(null);
     } catch (e: any) {
       console.warn('load failed', e?.message ?? e);
+      setError(String(e?.message ?? e));
+      // one message at a time, not one per screen section
+      if (Date.now() - lastToast > 8000) {
+        lastToast = Date.now();
+        toast("Couldn't load. Pull down to try again", { icon: 'cloud-offline', tone: 'bad' });
+      }
     } finally {
       setLoading(false);
     }
@@ -23,7 +34,10 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
 
   useFocusEffect(
     useCallback(() => {
-      run();
+      // Let the screen's entrance (~180ms) play before fetching and re-rendering with the data
+      // (InteractionManager is deprecated in this React Native version, so a short delay does the same job).
+      const t = setTimeout(() => run(), 160);
+      return () => clearTimeout(t);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [run, ...deps]),
   );
@@ -34,7 +48,7 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
     setRefreshing(false);
   }, [run]);
 
-  return { loading, refreshing, reload };
+  return { loading, refreshing, reload, error };
 }
 
 /** Throw on Supabase errors so callers can use plain await. */

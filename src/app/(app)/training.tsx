@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import {
   Bars,
   Btn,
@@ -180,11 +182,11 @@ function Training({ date, split, setSplit, onRecent }: { date: string; split: Sp
             <H2>Today's workout</H2>
             <Muted>{split.name}</Muted>
           </Row>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ChipRow>
             {split.days.map((d, i) => (
               <Chip key={d.id} label={`${i + 1}. ${d.name}`} active={day?.id === d.id} icon={d.rest ? 'bed-outline' : undefined} onPress={() => chooseDay(d)} />
             ))}
-          </ScrollView>
+          </ChipRow>
           {day?.rest ? (
             <Muted>Rest day. Recovery is part of the plan: sleep, protein, a walk.</Muted>
           ) : day ? (

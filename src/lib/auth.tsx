@@ -13,7 +13,7 @@ export const NATIVE_REDIRECT = 'personaltracker://login-callback';
 
 // loading -> signedOut -> needsProfile (onboarding) -> ready
 // Goals are optional at first: Food stays locked until they're set (by Kai or by hand).
-type Status = 'loading' | 'signedOut' | 'needsProfile' | 'ready';
+type Status = 'loading' | 'signedOut' | 'needsProfile' | 'ready' | 'error';
 
 function statusFor(p: Profile | null): Status {
   if (!isProfileComplete(p)) return 'needsProfile';
@@ -30,6 +30,9 @@ type AuthCtx = {
   setProfile: (p: Profile) => void;
   /** Update profile columns in the DB and in memory. Throws on error. */
   updateProfile: (patch: Partial<Profile>) => Promise<Profile>;
+  /** Why the account couldn't load (status 'error'), and a way to try again. */
+  loadError: string | null;
+  retryLoad: () => void;
 };
 
 const Ctx = createContext<AuthCtx | null>(null);
@@ -77,6 +80,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const lastUser = useRef<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const sessionRef = useRef<Session | null>(null);
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!s) {
@@ -84,14 +89,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus('signedOut');
       return;
     }
+    sessionRef.current = s;
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('user_id', s.user.id)
       .maybeSingle();
     if (error) {
+      // Not "no profile yet": the request failed. Show a retry screen instead of sending the user to onboarding.
       console.warn('profile load failed', error.message);
+      setLoadError(error.message);
+      setStatus('error');
+      return;
     }
+    setLoadError(null);
     const p = (data as Profile) ?? null;
     if (p) setDayStartHour(p.day_start_hour ?? 0);
     setProfileState(p);
@@ -191,7 +202,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ status, session, profile, signInWithGoogle, signOut, refreshProfile, setProfile, updateProfile }}
+      value={{
+        status, session, profile, signInWithGoogle, signOut, refreshProfile, setProfile, updateProfile, loadError,
+        retryLoad: () => {
+          setStatus('loading');
+          supabase.auth.getSession().then(({ data }) => loadProfile(data.session ?? sessionRef.current)).catch(() => loadProfile(sessionRef.current));
+        },
+      }}
     >
       {children}
     </Ctx.Provider>

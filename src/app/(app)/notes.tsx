@@ -1,16 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput } from '@/components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tap, toast } from '@/components/motion';
 import { DateField, fmt12, TimeField } from '@/components/pickers';
@@ -39,7 +31,7 @@ export default function Notes() {
   const [grid, setGrid] = useState(true);
   const [open, setOpen] = useState<Partial<Note> | null>(null);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     // Empty notes that sat in the trash longer than 7 days are deleted for good.
     await supabase.from('notes').delete().lt('deleted_at', new Date(Date.now() - TRASH_DAYS * 86_400_000).toISOString());
     const res = await supabase.from('notes').select('*').order('last_modified', { ascending: false }).limit(1000);
@@ -100,7 +92,7 @@ export default function Notes() {
   const fkey = filter.kind === 'label' ? `l:${filter.label}` : filter.kind;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload} contentStyle={{ maxWidth: 1400 }}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading} contentStyle={{ maxWidth: 1400 }}>
       {/* search + view toggle */}
       <Row gap={8}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.input, borderColor: c.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 44 }}>
@@ -117,11 +109,11 @@ export default function Notes() {
         </Pressable>
       </Row>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <ChipRow>
         {filters.map((x) => (
           <Chip key={x.key} label={x.label} icon={x.icon} active={fkey === x.key} onPress={() => setFilter(x.f)} />
         ))}
-      </ScrollView>
+      </ChipRow>
 
       {filter.kind === 'trash' ? (
         <Row style={{ justifyContent: 'space-between' }}>
@@ -569,7 +561,7 @@ function NoteEditor({
         {panel ? (
           <View style={{ borderTopWidth: 1, borderColor: c.border, padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
             {panel === 'color' ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ChipRow>
                 {NOTE_COLORS.map((col) => {
                   const on = col.id === color;
                   const swatch = col.id === 'default' ? solid(c) : c.dark ? col.dark : col.light;
@@ -584,7 +576,7 @@ function NoteEditor({
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </ChipRow>
             ) : null}
             {panel === 'labels' ? (
               <View style={{ gap: 8 }}>

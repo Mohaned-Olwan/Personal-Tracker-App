@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { Card, Chip, Empty, Field, Muted, Row, Screen } from '@/components/ui';
 import { fetchCatalog, type CatalogEntry } from '@/lib/learning';
 import { tint, useTheme } from '@/lib/theme';
@@ -47,11 +49,9 @@ export default function Browse() {
   return (
     <Screen>
       <Field value={q} onChangeText={setQ} placeholder="Search: math, SQL, business, frontend…" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -16 }}>
-        <View style={{ width: 8 }} />
+      <ChipRow bleed={16}>
         {cats.map((x) => <Chip key={x.key} label={x.label} active={f === x.key} onPress={() => setF(x.key)} />)}
-        <View style={{ width: 8 }} />
-      </ScrollView>
+      </ChipRow>
       {!items && !err ? <ActivityIndicator color={c.accent} style={{ marginTop: 24 }} /> : null}
       {err ? <Empty text={`${err}. Check your connection and try again`} icon="cloud-offline-outline" /> : null}
       {items && !list.length ? <Empty text="Nothing matches. Try another word, or create your own roadmap" icon="search-outline" /> : null}

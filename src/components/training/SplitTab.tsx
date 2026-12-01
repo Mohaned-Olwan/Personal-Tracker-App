@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { Btn, Card, Chip, confirmAsync, Field, H2, IconBtn, Muted, notify, Row } from '@/components/ui';
 import { useAuth } from '@/lib/auth';

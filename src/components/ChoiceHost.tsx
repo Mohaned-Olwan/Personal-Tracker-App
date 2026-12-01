@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { solid, useTheme } from '@/lib/theme';
-import { tap } from './motion';
+import { DialogCard, ModalBackdrop, tap } from './motion';
 
-export type Choice<T extends string> = { value: T; label: string; sub?: string; primary?: boolean };
+export type Choice<T extends string> = { value: T; label: string; sub?: string; primary?: boolean; danger?: boolean };
 type Req = { title: string; message?: string; options: Choice<string>[]; resolve: (v: string | null) => void };
 
 let current: Req | null = null;
@@ -37,41 +38,41 @@ export function ChoiceHost() {
     req.resolve(v);
   };
   return (
-    <Modal visible={!!req} transparent animationType="fade" onRequestClose={() => close(null)}>
-      <Pressable onPress={() => close(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end', padding: 12 }}>
-        <Pressable
-          onPress={() => {}}
-          style={{ width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: solid(c), borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 16, gap: 12, marginBottom: 12 }}
-        >
-          {req ? (
-            <>
-              <View style={{ gap: 4 }}>
-                <Text style={{ color: c.text, fontSize: 17, fontWeight: '500' }}>{req.title}</Text>
-                {req.message ? <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>{req.message}</Text> : null}
-              </View>
-              {req.options.map((o) => (
-                <Pressable
-                  key={o.value}
-                  onPress={() => {
-                    tap();
-                    close(o.value);
-                  }}
-                  style={({ pressed }) => ({
-                    padding: 14, borderRadius: 12, borderWidth: 1, opacity: pressed ? 0.8 : 1,
-                    borderColor: o.primary ? c.accent : c.border, backgroundColor: o.primary ? c.accent : c.cardAlt,
-                  })}
-                >
-                  <Text style={{ color: o.primary ? c.accentText : c.text, fontWeight: '500', fontSize: 15 }}>{o.label}</Text>
-                  {o.sub ? <Text style={{ color: o.primary ? c.accentText : c.muted, fontSize: 13, opacity: o.primary ? 0.8 : 1 }}>{o.sub}</Text> : null}
-                </Pressable>
-              ))}
-              <Pressable onPress={() => close(null)} style={{ alignItems: 'center', paddingVertical: 8 }}>
-                <Text style={{ color: c.muted, fontWeight: '500' }}>Cancel</Text>
+    <Modal visible={!!req} transparent animationType="none" onRequestClose={() => close(null)} statusBarTranslucent>
+      <ModalBackdrop onPress={() => close(null)} style={{ justifyContent: 'flex-end', padding: 12 }}>
+        {req ? (
+          <DialogCard
+            style={{ width: '100%', maxWidth: 520, alignSelf: 'center', backgroundColor: solid(c), borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 16, gap: 12, marginBottom: 12 }}
+          >
+            <View style={{ gap: 4 }}>
+              <Text accessibilityRole="header" style={{ color: c.text, fontSize: 17, fontWeight: '500' }}>{req.title}</Text>
+              {req.message ? <Text style={{ color: c.muted, fontSize: 14, lineHeight: 20 }}>{req.message}</Text> : null}
+            </View>
+            {req.options.map((o) => (
+              <Pressable
+                key={o.value}
+                accessibilityRole="button"
+                accessibilityLabel={o.sub ? `${o.label}. ${o.sub}` : o.label}
+                onPress={() => {
+                  tap();
+                  close(o.value);
+                }}
+                style={({ pressed }) => ({
+                  padding: 14, minHeight: 48, borderRadius: 12, borderWidth: 1, opacity: pressed ? 0.8 : 1,
+                  borderColor: o.primary ? (o.danger ? c.danger : c.accent) : c.border,
+                  backgroundColor: o.primary ? (o.danger ? c.danger : c.accent) : c.cardAlt,
+                })}
+              >
+                <Text style={{ color: o.primary ? (o.danger ? '#fff' : c.accentText) : c.text, fontWeight: '500', fontSize: 15 }}>{o.label}</Text>
+                {o.sub ? <Text style={{ color: o.primary ? c.accentText : c.muted, fontSize: 13, opacity: o.primary ? 0.8 : 1 }}>{o.sub}</Text> : null}
               </Pressable>
-            </>
-          ) : null}
-        </Pressable>
-      </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => close(null)} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 44 }}>
+              <Text style={{ color: c.muted, fontWeight: '500' }}>Cancel</Text>
+            </Pressable>
+          </DialogCard>
+        ) : null}
+      </ModalBackdrop>
     </Modal>
   );
 }

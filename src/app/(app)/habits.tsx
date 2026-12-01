@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { toast } from '@/components/motion';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
+import { Celebrate, R, tap, toast, usePop } from '@/components/motion';
 import { fmt12, TimeField } from '@/components/pickers';
 import { Ring } from '@/components/Ring';
 import {
@@ -27,7 +28,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { useKeyboardHeight } from '@/lib/keyboard';
 import { rescheduleSoon } from '@/lib/reminders';
-import { addDays, fromYMD, lastNDays, prettyDate, today, weekday } from '@/lib/date';
+import { addDays, diffDays, fromYMD, lastNDays, prettyDate, today, weekday } from '@/lib/date';
 import { freqOf, habitStreak, isDueOn, isScheduled, scheduleLabel, WEEK_ORDER, WEEKDAYS, weekCount, weekStartOf } from '@/lib/habitSchedule';
 import { cleanStreak } from '@/lib/stats';
 import { supabase } from '@/lib/supabase';
@@ -65,7 +66,7 @@ export default function Habits() {
   const [noteFor, setNoteFor] = useState<Habit | null>(null);
   const gridStart = addDays(t, -(GRID_WEEKS * 7 - 1));
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const [h, l, s, st, sl] = await Promise.all([
       supabase.from('habits').select('*').eq('is_active', true).order('sort_order').order('created_at'),
       supabase.from('habit_logs').select('*').gte('log_date', addDays(gridStart, -7)),
@@ -128,10 +129,24 @@ export default function Habits() {
     else toast(next.stayed_clean ? 'Clean day logged' : 'Slip logged, start again today', { icon: next.stayed_clean ? 'shield-checkmark' : 'refresh' });
   };
 
+  // Every habit due today done: a small celebration (once per completion, not on load)
+  const dueToday = habits.filter((h) => isScheduled(h, t));
+  const allDone = dueToday.length > 0 && dueToday.every((h) => isDone(h, logOf(h.id, t)));
+  const [cheer, setCheer] = useState(0);
+  const wasAll = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    if (wasAll.current === false && allDone) {
+      setCheer((n) => n + 1);
+      toast('Every habit done today', { icon: 'trophy' });
+    }
+    if (habits.length) wasAll.current = allDone;
+  }, [allDone, habits.length]);
+
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading && !habits.length}>
       {/* Week rings */}
       <View style={{ gap: 8 }}>
+        <Celebrate id={cheer} />
         <Row style={{ justifyContent: 'space-between' }}>
           <IconBtn name="chevron-back" color={c.text} onPress={() => setDate(addDays(date, -7))} />
           <Text style={{ color: c.text, fontWeight: '600' }}>{prettyDate(date)}</Text>
@@ -182,7 +197,7 @@ export default function Habits() {
         return (
           <Card key={h.id} style={{ gap: 12, opacity: rest ? 0.6 : 1 }}>
             <Row gap={12}>
-              <Pressable onPress={() => setEditing(h)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${h.habit_name}`} onPress={() => setEditing(h)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint(h.color, 0.18), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={h.icon as IconName} size={21} color={h.color} />
               </Pressable>
               <Pressable onPress={() => setEditing(h)} style={{ flex: 1 }}>
@@ -197,25 +212,18 @@ export default function Habits() {
                   Streak {unit(st.current)} · Best {unit(st.best)} · {Math.round(st.rate * 100)}%
                 </Text>
               </Pressable>
-              <Pressable onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Note for ${h.habit_name}`} onPress={() => setNoteFor(h)} hitSlop={6} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={l?.note ? 'document-text' : 'document-text-outline'} size={17} color={l?.note ? h.color : c.muted} />
               </Pressable>
-              <Pressable
+              <HabitCheck
+                done={done}
+                color={h.color}
+                count={h.goal_type === 'count'}
+                label={h.habit_name}
                 onPress={() => onCheck(h)}
-                style={({ pressed }) => ({
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: done ? h.color : tint(h.color, 0.14),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transform: [{ scale: pressed ? 0.9 : 1 }],
-                })}
-              >
-                <Ionicons name={h.goal_type === 'count' && !done ? 'add' : 'checkmark'} size={24} color={done ? '#111' : h.color} />
-              </Pressable>
+              />
             </Row>
-            <HeatGrid start={gridStart} end={t} color={h.color} isOn={(d) => isDone(h, logOf(h.id, d))} />
+            <HeatGrid start={created > gridStart ? created : gridStart} end={t} color={h.color} isOn={(d) => isDone(h, logOf(h.id, d))} />
           </Card>
         );
       })}
@@ -312,21 +320,35 @@ export default function Habits() {
 }
 
 /* ---------- heat grid: columns = weeks, rows = Mon..Sun ---------- */
+// Starts at the habit's first day, so a new habit doesn't show a big empty grid; small fixed cells.
 function HeatGrid({ start, end, color, isOn }: { start: string; end: string; color: string; isOn: (d: string) => boolean }) {
   const c = useTheme();
+  const days = diffDays(end, start) + 1;
+  if (days < 7) {
+    return (
+      <Row gap={8}>
+        <Ionicons name="calendar-outline" size={14} color={c.muted} />
+        <Text style={{ color: c.muted, fontSize: 12 }}>Your history map shows up after your first week</Text>
+      </Row>
+    );
+  }
   const s = fromYMD(start);
   const monday = addDays(start, -((s.getDay() + 6) % 7));
+  const weeks = Math.min(GRID_WEEKS, Math.ceil((diffDays(end, monday) + 1) / 7));
+  const first = addDays(monday, Math.max(0, Math.ceil((diffDays(end, monday) + 1) / 7) - weeks) * 7);
   const cols: string[][] = [];
-  for (let w = 0; w <= GRID_WEEKS; w++) cols.push(Array.from({ length: 7 }, (_, i) => addDays(monday, w * 7 + i)));
+  for (let w = 0; w < weeks; w++) cols.push(Array.from({ length: 7 }, (_, i) => addDays(first, w * 7 + i)));
+  const CELL = 12;
   return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
+    <View accessibilityLabel={`History for the last ${weeks} weeks`} style={{ flexDirection: 'row', gap: 3, alignSelf: 'flex-start' }}>
       {cols.map((col, ci) => (
-        <View key={ci} style={{ flex: 1, gap: 4 }}>
+        <View key={ci} style={{ gap: 3 }}>
           {col.map((d) => (
             <View
               key={d}
               style={{
-                aspectRatio: 1,
+                width: CELL,
+                height: CELL,
                 borderRadius: 3,
                 backgroundColor: d > end || d < start ? 'transparent' : isOn(d) ? color : tint(color, c.dark ? 0.12 : 0.15),
               }}
@@ -335,6 +357,32 @@ function HeatGrid({ start, end, color, isOn }: { start: string; end: string; col
         </View>
       ))}
     </View>
+  );
+}
+
+/** Round check button: pops and gives a success haptic when a habit gets done. */
+function HabitCheck({ done, color, count, label, onPress }: { done: boolean; color: string; count: boolean; label: string; onPress: () => void }) {
+  const { style, pop } = usePop();
+  const prev = React.useRef(done);
+  React.useEffect(() => {
+    if (done && !prev.current) pop();
+    prev.current = done;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  return (
+    <Pressable
+      accessibilityRole={count ? 'button' : 'checkbox'}
+      accessibilityLabel={count && !done ? `Add to ${label}` : label}
+      accessibilityState={count ? undefined : { checked: done }}
+      onPress={() => {
+        tap(done ? 'light' : count ? 'light' : 'success');
+        onPress();
+      }}
+    >
+      <R.View style={[{ width: 44, height: 44, borderRadius: 22, backgroundColor: done ? color : tint(color, 0.14), alignItems: 'center', justifyContent: 'center' }, style]}>
+        <Ionicons name={count && !done ? 'add' : 'checkmark'} size={24} color={done ? '#111' : color} />
+      </R.View>
+    </Pressable>
   );
 }
 

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { Btn, Card, Chip, Divider, Empty, H2, Muted, notify, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { prettyDateTime } from '@/lib/date';
@@ -62,7 +63,7 @@ export default function Notifications() {
     return () => clearInterval(t);
   }, []);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const [pr, cal, body, log, cx, wl, hl] = await Promise.all([
       supabase.from('prayers').select('*').eq('log_date', ymd).maybeSingle(),
       supabase.from('calories').select('created_at').gte('created_at', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()),
@@ -134,7 +135,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       {/* This device */}
       <Card style={{ borderColor: status === 'on' ? tint(c.accent, 0.5) : c.border }}>
         <Row gap={12}>
@@ -217,10 +218,16 @@ export default function Notifications() {
           {sent.map((n, i) => (
             <View key={n.slot}>
               {i > 0 ? <Divider /> : null}
-              <Text style={{ color: c.text, fontWeight: '500' }}>{n.title}</Text>
-              <Muted>
-                {n.body} · {prettyDateTime(n.sent_at)}
-              </Muted>
+              <Row gap={10} style={{ alignItems: 'flex-start' }}>
+                <Ionicons name={slotIcon(n.slot, n.title)} size={18} color={c.muted} style={{ marginTop: 2 }} />
+                <View style={{ flex: 1 }}>
+                  {/* the phone notification keeps its emoji; in the app a line icon replaces it */}
+                  <Text style={{ color: c.text, fontWeight: '500' }}>{n.title.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '')}</Text>
+                  <Muted>
+                    {n.body} · {prettyDateTime(n.sent_at)}
+                  </Muted>
+                </View>
+              </Row>
             </View>
           ))}
         </Card>
@@ -229,4 +236,16 @@ export default function Notifications() {
       <Btn title="Notification settings" variant="ghost" icon="settings-outline" onPress={() => router.push('/settings')} />
     </Screen>
   );
+}
+
+function slotIcon(slot: string, title: string): React.ComponentProps<typeof Ionicons>['name'] {
+  const k = `${slot} ${title}`.toLowerCase();
+  if (/pray|fajr|dhuhr|asr|maghrib|isha|🕌/.test(k)) return 'moon-outline';
+  if (/water|💧/.test(k)) return 'water-outline';
+  if (/food|meal|🍽/.test(k)) return 'restaurant-outline';
+  if (/weigh|⚖/.test(k)) return 'scale-outline';
+  if (/med|💊/.test(k)) return 'medkit-outline';
+  if (/task|due|📌|📋/.test(k)) return 'checkbox-outline';
+  if (/habit/.test(k)) return 'leaf-outline';
+  return 'notifications-outline';
 }

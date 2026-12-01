@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import { AreaChart, BarChart, ProgressRing } from '@/components/charts';
 import { InsightsStartSettings } from '@/components/ScreenSettings';
 import { SettingsSheet, WithGear } from '@/components/SettingsSheet';
@@ -36,7 +37,7 @@ export default function Insights() {
   const prev = range ? lastNDays(n, addDays(raw[0], -1)).filter((d) => d >= start) : []; // the same-length period before
   const span = Math.max(1, days.length);
 
-  useLoader(async () => {
+  const { loading } = useLoader(async () => {
     const from = prev[0] ?? days[0] ?? today();
     const q = (t: string, cols: string) => supabase.from(t).select(cols).gte('log_date', from).limit(5000);
     const [calories, water, sleep, training, habits, hlogs, body, finance, prayers, meds, mlogs, tasks, cycles] = await Promise.all([
@@ -139,25 +140,36 @@ export default function Insights() {
   };
 
   // headline wins & slips
-  const notes: { good: boolean; text: string }[] = [];
+  // Three tones: good (on track), neutral (a bit off, just information) and attention (clearly off).
+  // Only "attention" gets the warning look, so the summary doesn't read like a list of alarms.
+  type Tone = 'good' | 'neutral' | 'attention';
+  const notes: { tone: Tone; text: string }[] = [];
+  const toneOf = (ratio: number, good: number, bad: number): Tone => (ratio >= good ? 'good' : ratio < bad ? 'attention' : 'neutral');
   if (on('water')) {
     const a = avgLogged(water);
-    if (a) notes.push({ good: a * 1000 >= (p.water_goal_ml ?? 2500) * 0.9, text: `Water: ${a.toFixed(1)} L/day on logged days (goal ${((p.water_goal_ml ?? 2500) / 1000).toFixed(1)} L)` });
+    const g = (p.water_goal_ml ?? 2500) / 1000;
+    if (a) notes.push({ tone: toneOf(a / g, 0.9, 0.5), text: `Water: ${a.toFixed(1)} L/day on logged days (goal ${g.toFixed(1)} L)` });
   }
   if (on('sleep')) {
     const a = avgLogged(sleep);
-    if (a) notes.push({ good: a >= 7, text: `Sleep averaged ${a.toFixed(1)} h${a < 7 ? ', under the 7 h line' : ''}` });
+    if (a) notes.push({ tone: a >= 7 ? 'good' : a < 5.5 ? 'attention' : 'neutral', text: `Sleep averaged ${a.toFixed(1)} h${a < 7 ? ', under the 7 h line' : ''}` });
   }
   if (on('nutrition') && p.calories_target) {
     const a = avgLogged(kcal);
-    if (a) notes.push({ good: Math.abs(a - p.calories_target) / p.calories_target < 0.1, text: `Calories ${Math.round(a)}/day vs target ${p.calories_target} · logged ${foodDays}/${span} days` });
+    const off = a ? Math.abs(a - p.calories_target) / p.calories_target : 0;
+    if (a) notes.push({ tone: off < 0.1 ? 'good' : off > 0.3 || foodDays / span < 0.3 ? 'attention' : 'neutral', text: `Calories ${Math.round(a)}/day vs target ${p.calories_target} · logged ${foodDays}/${span} days` });
   }
-  if (on('habits') && nHabits) notes.push({ good: habitAvg >= 0.7, text: `Habits: ${Math.round(habitAvg * 100)}% completion` });
-  if (on('meds') && medExpected) notes.push({ good: medTaken / medExpected >= 0.9, text: `Medicines: ${Math.round((medTaken / medExpected) * 100)}% of doses taken` });
-  if (on('prayers') && prayerDays.length) notes.push({ good: prayerPct >= 0.9, text: `Prayers: ${Math.round(prayerPct * 100)}%${excused.size ? ' (period days excused)' : ''}` });
+  if (on('habits') && nHabits) notes.push({ tone: toneOf(habitAvg, 0.7, 0.35), text: `Habits: ${Math.round(habitAvg * 100)}% completion` });
+  if (on('meds') && medExpected) notes.push({ tone: toneOf(medTaken / medExpected, 0.9, 0.6), text: `Medicines: ${Math.round((medTaken / medExpected) * 100)}% of doses taken` });
+  if (on('prayers') && prayerDays.length) notes.push({ tone: toneOf(prayerPct, 0.9, 0.5), text: `Prayers: ${Math.round(prayerPct * 100)}%${excused.size ? ' (period days excused)' : ''}` });
+  const TONE = {
+    good: { icon: 'checkmark-circle' as const, color: c.accent, label: 'On track' },
+    neutral: { icon: 'ellipse-outline' as const, color: c.muted, label: 'Info' },
+    attention: { icon: 'alert-circle' as const, color: c.warn, label: 'Needs attention' },
+  };
 
   return (
-    <Screen>
+    <Screen loading={loading}>
       <WithGear onGear={() => setGear(true)}>
         <Segmented<string>
           value={String(range)}
@@ -183,9 +195,9 @@ export default function Insights() {
         <Card>
           <H2>The short version</H2>
           {notes.map((n) => (
-            <Row key={n.text} gap={8}>
-              <Ionicons name={n.good ? 'checkmark-circle' : 'alert-circle'} size={18} color={n.good ? c.accent : c.warn} />
-              <Text style={{ color: c.text, flex: 1 }}>{n.text}</Text>
+            <Row key={n.text} gap={8} accessible accessibilityLabel={`${TONE[n.tone].label}: ${n.text}`}>
+              <Ionicons name={TONE[n.tone].icon} size={18} color={TONE[n.tone].color} />
+              <Text style={{ color: n.tone === 'neutral' ? c.muted : c.text, flex: 1 }}>{n.text}</Text>
             </Row>
           ))}
           {on('coach') ? (

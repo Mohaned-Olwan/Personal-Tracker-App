@@ -1,22 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Text, TextInput } from '@/components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONTH_NAMES, prettyDate, today } from '@/lib/date';
-import { useTheme } from '@/lib/theme';
-import { tap } from './motion';
+import { solid, useTheme } from '@/lib/theme';
+import { DialogCard, ModalBackdrop, tap } from './motion';
 
 /**
  * Wheel pickers (iOS-style) that work the same on Android, iPhone and desktop.
@@ -156,11 +145,12 @@ export function PickerSheet({
   }, [visible, v]);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', opacity: v }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <ModalBackdrop onPress={onClose} />
         <Animated.View
+          accessibilityViewIsModal
           style={{
-            backgroundColor: c.dark ? '#16171A' : '#FFFFFF',
+            backgroundColor: solid(c),
             borderTopLeftRadius: 24,
             borderTopRightRadius: 24,
             paddingBottom: insets.bottom + 14,
@@ -173,18 +163,18 @@ export function PickerSheet({
         >
           <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: c.border, marginBottom: 8 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 8 }}>
-            <Pressable onPress={onClose} hitSlop={10}>
+            <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: c.muted, fontWeight: '500', fontSize: 15 }}>Cancel</Text>
             </Pressable>
             <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '600', fontSize: 16 }}>{title}</Text>
-            <Pressable onPress={onDone} hitSlop={10}>
+            <Pressable accessibilityRole="button" onPress={onDone} hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ color: c.accent, fontWeight: '600', fontSize: 15 }}>Done</Text>
             </Pressable>
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'center', paddingVertical: 8 }}>{children}</View>
           {extra ? <View style={{ paddingHorizontal: 20, paddingTop: 4 }}>{extra}</View> : null}
         </Animated.View>
-      </Animated.View>
+      </View>
     </Modal>
   );
 }
@@ -418,11 +408,12 @@ export function ListPicker({
   return (
     <>
       <FieldShell label={label} text={render ? render(value) : value} placeholder="Choose" icon="globe-outline" onPress={() => setOpen(true)} />
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 }}>
-          <View
+      <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
+          <ModalBackdrop onPress={() => setOpen(false)} />
+          <DialogCard
             style={{
-              backgroundColor: c.dark ? '#16171A' : '#FFFFFF',
+              backgroundColor: solid(c),
               borderRadius: 22,
               maxHeight: '80%',
               width: '100%',
@@ -466,7 +457,7 @@ export function ListPicker({
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
+          </DialogCard>
         </View>
       </Modal>
     </>

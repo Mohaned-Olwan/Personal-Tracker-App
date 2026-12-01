@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import { Markdown } from '@/components/Markdown';
 import { useTheme } from '@/lib/theme';
 

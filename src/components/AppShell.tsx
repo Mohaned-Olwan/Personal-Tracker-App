@@ -1,24 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  BackHandler,
-  Easing,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Animated, BackHandler, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/lib/auth';
 import { GuidedTour, useTourSpot } from './GuidedTour';
 import { useCoachUnread } from '@/lib/coachStore';
 import { useNetStatus } from '@/lib/offline';
-import { EASE } from './motion';
+import { DUR, EASE, R, useEnter } from './motion';
+import { BlurView } from 'expo-blur';
+import { HeaderInsetCtx } from './headerInset';
 import { useSmsAutoSync } from '@/lib/sms';
 import { moduleOn, SETTINGS_ITEM, titleFor, visibleNav, type NavItem } from '@/lib/nav';
 import { screenBg, solid, useTheme } from '@/lib/theme';
@@ -43,7 +35,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const progress = useRef(new Animated.Value(0)).current; // 0 closed -> 1 open
 
-  const [moving, setMoving] = useState(false); // while the drawer slides, the page is drawn from a cached texture
+  const [moving, setMoving] = useState(false);
+  const [headerH, setHeaderH] = useState(insets.top + 54); // while the drawer slides, the page is drawn from a cached texture
   const animate = useCallback(
     (to: 0 | 1, done?: () => void) => {
       if (to === 1) setOpen(true);
@@ -112,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const spot = useTourSpot();
   const topBar = (
-    <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: screenBg(c) }]}>
+    <View style={[styles.topBar, { paddingTop: insets.top + 6, backgroundColor: wide ? screenBg(c) : 'transparent' }]}>
       {!wide ? (
         <Spotlight on={spot === 'menu'}>
           <Pressable
@@ -170,9 +163,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         renderToHardwareTextureAndroid={moving}
         style={{ flex: 1, transform: [{ translateX: contentShift }, { scale: contentScale }] }}
       >
-        {topBar}
-        {banner}
-        <PageTransition id={pathname}>{children}</PageTransition>
+        <HeaderInsetCtx.Provider value={headerH}>
+          <PageTransition id={pathname}>{children}</PageTransition>
+        </HeaderInsetCtx.Provider>
+        {/* Translucent header over the content: what scrolls under it shows through, softly blurred */}
+        <View style={styles.overlayHeader} onLayout={(e) => setHeaderH(Math.round(e.nativeEvent.layout.height))}>
+          <BlurView intensity={40} tint={c.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: translucent(c.gradient ? solid(c) : c.bg, 0.82) }]} />
+          {topBar}
+          {banner}
+        </View>
       </Animated.View>
       <GuidedTour />
 
@@ -268,9 +268,13 @@ function SidebarContent({
   );
 }
 
-/** Page wrapper. The entrance is done by the cards inside (FadeIn), so the page itself doesn't animate. */
-function PageTransition({ children }: { id: string; children: React.ReactNode }) {
-  return <View style={{ flex: 1 }}>{children}</View>;
+/** Screen change: a short fade on the UI thread (cards inside then rise in). Off with reduce motion. */
+function PageTransition({ id, children }: { id: string; children: React.ReactNode }) {
+  return <PageFade key={id}>{children}</PageFade>;
+}
+function PageFade({ children }: { children: React.ReactNode }) {
+  const st = useEnter({ duration: DUR.fast });
+  return <R.View style={[{ flex: 1 }, st]}>{children}</R.View>;
 }
 
 /** Three-line menu glyph with a shorter middle bar. */
@@ -284,7 +288,14 @@ function MenuGlyph({ color }: { color: string }) {
   );
 }
 
+/** #RRGGBB (or rgba) at the given opacity. */
+function translucent(col: string, a: number) {
+  if (/^#[0-9a-f]{6}$/i.test(col)) return `${col}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
+  return col;
+}
+
 const styles = StyleSheet.create({
+  overlayHeader: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
   menuBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

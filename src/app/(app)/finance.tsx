@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { chooseAsync } from '@/components/ChoiceHost';
 import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { MoneyInbox } from '@/components/MoneyInbox';
@@ -108,6 +110,7 @@ function Finance({ onAddWallet }: { onAddWallet: () => void }) {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [wf, setWf] = useState<string>('all'); // wallet filter: 'all' | 'none' | wallet id
   const [formWallet, setFormWallet] = useState<string | null>(null);
+  const [listLimit, setListLimit] = useState(50); // long lists render in pages so scrolling stays smooth
 
   const { refreshing, reload } = useLoader(async () => {
     loadWallets().then(setWallets).catch(() => {});
@@ -168,12 +171,12 @@ function Finance({ onAddWallet }: { onAddWallet: () => void }) {
 
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      <ChipRow>
         {wallets.length ? <Chip label="All wallets" active={wf === 'all'} onPress={() => setWf('all')} /> : null}
         {wallets.map((w) => <Chip key={w.id} label={w.name} active={wf === w.id} onPress={() => { setWf(w.id); if (!editing) setFormWallet(w.id); }} />)}
         {wallets.length && rows.some((r) => !r.wallet_id) ? <Chip label="No wallet" active={wf === 'none'} onPress={() => setWf('none')} /> : null}
         <Chip label={wallets.length ? 'Wallet' : 'Add wallet'} icon="add" onPress={onAddWallet} />
-      </ScrollView>
+      </ChipRow>
       <Segmented<Period>
         value={period}
         onChange={setPeriod}
@@ -212,7 +215,7 @@ function Finance({ onAddWallet }: { onAddWallet: () => void }) {
         <H2>Entries</H2>
         {shown.length ? <Muted>Tap an entry to edit it</Muted> : null}
         {shown.length === 0 ? <Empty text="No entries in this period" icon="cash-outline" /> : null}
-        {shown.map((r, i) => (
+        {shown.slice(0, listLimit).map((r, i) => (
           <View key={r.id}>
             {i > 0 ? <Divider /> : null}
             <Row style={editing?.id === r.id ? { backgroundColor: tint(c.accent, 0.08), borderRadius: 8 } : undefined}>
@@ -233,6 +236,7 @@ function Finance({ onAddWallet }: { onAddWallet: () => void }) {
             </Row>
           </View>
         ))}
+        {shown.length > listLimit ? <Btn small variant="ghost" title={`Show more (${shown.length - listLimit} left)`} onPress={() => setListLimit(listLimit + 50)} /> : null}
       </Card>
       <Btn title="Refresh" variant="ghost" icon="refresh" onPress={reload} />
     </>

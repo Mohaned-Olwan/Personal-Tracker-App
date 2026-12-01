@@ -1,6 +1,7 @@
 // Settings shown in a screen's gear sheet. They save to the same profile fields as the main Settings page.
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import { Btn, Card, Chip, H2, Label, Muted, notify, Row } from '@/components/ui';

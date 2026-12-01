@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import { LineChart } from '@/components/LineChart';
 import {
   Btn,
@@ -41,7 +42,7 @@ export default function Body() {
   const [m, setM] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const data: BodyLog[] = must(await supabase.from('body_logs').select('*').order('log_date', { ascending: true }).limit(2000));
     setRows(data);
   }, []);
@@ -108,7 +109,7 @@ export default function Body() {
   const lastWithM = (k: keyof BodyLog) => [...rows].reverse().find((r) => r[k] != null);
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <Row gap={12} style={{ flexWrap: 'wrap' }}>
         <Stat label="Current" icon="scale-outline" value={latest ? `${Number(latest.weight_kg)} kg` : '—'} sub={latest ? prettyDate(latest.log_date) : 'no weigh-ins yet'} />
         <Stat

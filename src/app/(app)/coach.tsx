@@ -1,22 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ChipRow } from '@/components/ChipRow';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text, TextInput } from '@/components/typography';
 import { ChatBubble } from '@/components/ChatBubble';
+import { useHeaderInset } from '@/components/headerInset';
 import { Chip, confirmAsync, IconBtn, Muted, Row } from '@/components/ui';
 import { awaitingRetry, clearCoach, isCoachLoaded, sendToKai, setViewingCoach, useCoach } from '@/lib/coachStore';
 import { useAuth } from '@/lib/auth';
 import { useKeyboardHeight } from '@/lib/keyboard';
 import { isOnline, useNetStatus } from '@/lib/offline';
 import { useTheme, screenBg } from '@/lib/theme';
+
+const STARTERS: { q: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { q: 'Plan my day around my shift', icon: 'calendar-outline' },
+  { q: 'How did my last 7 days go?', icon: 'stats-chart-outline' },
+  { q: 'What should I eat to hit my protein today?', icon: 'restaurant-outline' },
+  { q: 'Give me a 20-minute workout for today', icon: 'barbell-outline' },
+];
 
 const CHIPS = [
   'Plan my day',
@@ -38,6 +40,7 @@ export default function Coach() {
   const busy = chat.busy;
   const [input, setInput] = useState('');
   const kb = useKeyboardHeight();
+  const headerInset = useHeaderInset();
   useNetStatus(); // re-render when the connection changes
   // A screen (e.g. the cycle guide) can open Kai with a ready question: /coach?q=...
   const { q } = useLocalSearchParams<{ q?: string }>();
@@ -87,11 +90,30 @@ export default function Coach() {
       <View style={{ flex: 1, paddingBottom: Platform.OS === 'ios' ? 0 : kb }}>
       <ScrollView
         ref={scroll as never}
-        contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 }}
+        contentContainerStyle={{ padding: 16, paddingTop: 16 + headerInset, gap: 12, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 }}
+        overScrollMode="never"
         keyboardShouldPersistTaps="handled"
       >
         {messages.length === 0 ? (
-          <ChatBubble role="assistant" content={`Heyy${firstName ? ` ${firstName}` : ''}. I'm Kai, How can i help you today?`} />
+          <View style={{ gap: 12 }}>
+            <ChatBubble role="assistant" content={`Heyy${firstName ? ` ${firstName}` : ''}. I'm Kai, How can i help you today?`} />
+            <Muted style={{ marginTop: 4 }}>Try one of these</Muted>
+            {STARTERS.map((st) => (
+              <Pressable
+                key={st.q}
+                accessibilityRole="button"
+                accessibilityLabel={st.q}
+                onPress={() => send(st.q)}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.cardAlt : c.card })}
+              >
+                <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={st.icon} size={16} color={c.accent} />
+                </View>
+                <Text style={{ color: c.text, flex: 1, fontSize: 15 }}>{st.q}</Text>
+                <Ionicons name="arrow-forward" size={16} color={c.muted} />
+              </Pressable>
+            ))}
+          </View>
         ) : (
           <Row style={{ justifyContent: 'flex-end' }}>
             <IconBtn name="trash-outline" onPress={clear} label="Clear chat" />
@@ -115,16 +137,16 @@ export default function Coach() {
       </ScrollView>
 
       <View style={{ borderTopWidth: 1, borderColor: c.border, backgroundColor: c.bg }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, padding: 12 }} keyboardShouldPersistTaps="handled">
+        <ChipRow padding={12} fadeColor={c.bg}>
           {CHIPS.map((q) => (
             <Chip key={q} label={q} onPress={() => send(q)} />
           ))}
-        </ScrollView>
+        </ChipRow>
         <Row style={{ paddingHorizontal: 12, paddingBottom: 12, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="Message Kai…"
+            placeholder="How can I help"
             placeholderTextColor={c.muted}
             multiline
             onKeyPress={(e: any) => {

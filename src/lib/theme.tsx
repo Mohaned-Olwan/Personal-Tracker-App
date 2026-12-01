@@ -36,7 +36,7 @@ export type ThemeId =
 export const THEMES: Record<ThemeId, Palette> = {
   onyx: {
     id: 'onyx', name: 'Onyx', dark: true,
-    bg: '#000000', card: '#111214', cardAlt: '#1A1B1F', border: '#232529',
+    bg: '#08080A', card: '#111214', cardAlt: '#1A1B1F', border: '#232529',
     text: '#F5F5F7', muted: '#8A8D94', input: '#0B0C0E',
     accent: '#FFD60A', accentText: '#141200', accentSoft: 'rgba(255,214,10,0.14)',
     danger: '#FF5A5F', dangerSoft: 'rgba(255,90,95,0.14)', warn: '#FF9F0A', info: '#4CC9F0',
@@ -65,15 +65,15 @@ export const THEMES: Record<ThemeId, Palette> = {
   paper: {
     id: 'paper', name: 'Paper', dark: false,
     bg: '#FBF8F1', card: '#FFFFFF', cardAlt: '#F3EEE3', border: '#E6DFD0',
-    text: '#1C1A16', muted: '#77705F', input: '#FDFBF6',
+    text: '#1C1A16', muted: '#6B6455', input: '#FDFBF6',
     accent: '#B45309', accentText: '#FFFFFF', accentSoft: 'rgba(180,83,9,0.10)',
     danger: '#C0392B', dangerSoft: 'rgba(192,57,43,0.10)', warn: '#B7791F', info: '#2563EB',
   },
   blush: {
     id: 'blush', name: 'Blush', dark: false,
     bg: '#FFF5F7', card: '#FFFFFF', cardAlt: '#FDE8EE', border: '#F6D3DD',
-    text: '#2A1A20', muted: '#8A6B75', input: '#FFFAFB',
-    accent: '#E84A7F', accentText: '#FFFFFF', accentSoft: 'rgba(232,74,127,0.12)',
+    text: '#2A1A20', muted: '#7A5C66', input: '#FFFAFB',
+    accent: '#C93468', accentText: '#FFFFFF', accentSoft: 'rgba(201,52,104,0.12)',
     danger: '#D63B3B', dangerSoft: 'rgba(214,59,59,0.10)', warn: '#D9822B', info: '#7C5CDB',
   },
   // ---- tinted presets (solid by default; the Glass switch in Settings adds the glass look) ----
@@ -108,7 +108,7 @@ export const THEMES: Record<ThemeId, Palette> = {
   sage: {
     id: 'sage', name: 'Sage', dark: false,
     bg: '#F2F5F2', card: '#FFFFFF', cardAlt: '#E9EFEA', border: 'rgba(15,42,34,0.08)',
-    text: '#0F2A22', muted: '#5E7A70', input: '#FFFFFF',
+    text: '#0F2A22', muted: '#52695F', input: '#FFFFFF',
     accent: '#0F5A45', accentText: '#FFFFFF', accentSoft: 'rgba(15,90,69,0.10)',
     danger: '#C2410C', dangerSoft: 'rgba(194,65,12,0.10)', warn: '#B45309', info: '#0E7490',
   },
@@ -212,3 +212,24 @@ export const solid = (c: Palette) => (c.gradient ? (c.dark ? '#14161A' : '#FFFFF
 
 export const radius = { sm: 6, md: 10, lg: 16, pill: 999 };
 export const space = (n: number) => n * 4;
+/* ---------- design tokens (use these instead of raw numbers) ---------- */
+/** 4/8 spacing scale: SPACE.md = 16. */
+export const SPACE = { xxs: 2, xs: 4, sm: 8, smd: 12, md: 16, lg: 20, xl: 24, xxl: 32, xxxl: 48 } as const;
+/** Type scale (px). Nothing smaller than 12. */
+export const TYPE = {
+  caption: 12, // labels, meta
+  small: 13, // secondary text
+  body: 15,
+  title: 17, // card titles
+  heading: 22, // screen titles
+  display: 28, // key numbers
+  hero: 36, // the one big figure on a screen
+} as const;
+export const LINE = { tight: 1.2, body: 1.45, relaxed: 1.6 } as const;
+/** Soft depth: dark themes lean on surface steps + hairlines, light themes on a small neutral shadow. */
+export function shadow(dark: boolean, level: 1 | 2 = 1) {
+  if (dark) return level === 1 ? {} : { shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
+  return level === 1
+    ? { shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }
+    : { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 4 };
+}

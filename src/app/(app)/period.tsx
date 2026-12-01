@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import {
   Btn,
   Card,
@@ -36,7 +37,7 @@ export default function Period() {
   const [selected, setSelected] = useState(t);
   const [month, setMonth] = useState(t.slice(0, 7)); // YYYY-MM
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const [cy, dl] = await Promise.all([
       supabase.from('period_cycles').select('id,start_date,end_date').order('start_date', { ascending: true }),
       supabase.from('period_day_logs').select('*').gte('log_date', addDays(t, -400)),
@@ -86,7 +87,7 @@ export default function Period() {
   if (profile?.gender !== 'female') return <Redirect href="/" />;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       {/* Hero */}
       <View style={{ borderRadius: 24, padding: 20, gap: 16, backgroundColor: tint(CYCLE_COLORS.period, c.dark ? 0.16 : 0.1), borderWidth: 1, borderColor: tint(CYCLE_COLORS.period, 0.35) }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>

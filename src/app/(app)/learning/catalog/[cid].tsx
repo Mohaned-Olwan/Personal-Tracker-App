@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { Btn, Card, Chip, Empty, H1, H2, Muted, notify, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';

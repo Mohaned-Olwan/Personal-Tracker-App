@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { Text } from '@/components/typography';
 import {
   Btn,
   Card,
@@ -22,7 +23,7 @@ import {
 } from '@/components/ui';
 import { BankSmsSetup } from '@/components/BankSmsSetup';
 import { replayTour } from '@/components/GuidedTour';
-import { toast } from '@/components/motion';
+import { tap, toast } from '@/components/motion';
 import { DateField, fmt12, ListPicker, TimeField } from '@/components/pickers';
 import { useAuth } from '@/lib/auth';
 import { moduleOn, toggleableModules, type ModuleKey } from '@/lib/nav';
@@ -581,7 +582,7 @@ function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: strin
         <Text style={{ color: c.text, fontWeight: '500' }}>{label}</Text>
         {sub ? <Muted>{sub}</Muted> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: c.accent, false: c.cardAlt }} thumbColor={c.dark ? '#fff' : undefined} />
+      <Switch accessibilityLabel={label} value={value} onValueChange={(v) => { tap(); onChange(v); }} trackColor={{ true: c.accent, false: c.cardAlt }} thumbColor={c.dark ? '#fff' : undefined} />
     </Row>
   );
 }

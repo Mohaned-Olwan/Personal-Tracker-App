@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, Chip, Field, Muted, Row } from '@/components/ui';
 import { BODY_PARTS, cap, EQUIPMENT, fetchExercise, searchExercises, useExerciseIndex, type ExRow, type Exercise } from '@/lib/exercises';

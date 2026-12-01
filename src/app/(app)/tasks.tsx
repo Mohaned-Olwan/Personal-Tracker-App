@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { DateField, fmt12, TimeField } from '@/components/pickers';
 import {
@@ -56,7 +57,7 @@ export default function Tasks() {
   const [editing, setEditing] = useState<Partial<Task> | null>(null);
   const t = today();
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const res = await supabase.from('tasks').select('*').order('created_at', { ascending: false }).limit(500);
     setTasks((must(res) as Task[]).map((x) => ({ ...x, due_time: hhmm(x.due_time) })));
   }, []);
@@ -110,7 +111,7 @@ export default function Tasks() {
   };
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <Segmented<View_>
         value={view}
         onChange={setView}

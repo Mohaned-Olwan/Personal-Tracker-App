@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { Card, DateStepper, H2, Muted, notify, Row, Screen, Stat } from '@/components/ui';
 import { toast } from '@/components/motion';
 import { useAuth } from '@/lib/auth';
@@ -23,7 +24,7 @@ export default function Prayers() {
   const [excused, setExcused] = useState<Set<string>>(new Set());
   const history = lastNDays(14);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const from = [lastNDays(90)[0], date].sort()[0];
     const [res, cy] = await Promise.all([
       supabase.from('prayers').select('*').gte('log_date', from).order('log_date'),
@@ -57,7 +58,7 @@ export default function Prayers() {
   if (profile?.religion !== 'muslim') return <Redirect href="/" />;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <DateStepper date={date} onChange={setDate} />
       {isExcused ? (
         <Card style={{ borderColor: '#F43F5E66' }}>

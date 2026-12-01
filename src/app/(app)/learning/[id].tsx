@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { ProgressRing } from '@/components/charts';
 import { toast } from '@/components/motion';
 import { Btn, Card, Chip, confirmAsync, Field, H1, H2, IconBtn, Muted, notify, Row, Screen } from '@/components/ui';

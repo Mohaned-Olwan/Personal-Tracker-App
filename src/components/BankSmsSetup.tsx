@@ -2,7 +2,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, Share, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, Share, Switch, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { Btn, Card, Check, H2, Muted, notify, Row } from '@/components/ui';
 import { useAuth } from '@/lib/auth';

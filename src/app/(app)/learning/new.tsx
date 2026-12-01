@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import { toast } from '@/components/motion';
 import { Btn, Card, Field, Muted, notify, Row, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';

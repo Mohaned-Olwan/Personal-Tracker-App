@@ -2,7 +2,8 @@
 // opening a sheet with that screen's settings. Keeps the screen itself for logging and looking.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect } from 'react';
-import { BackHandler, Modal, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { BackHandler, Modal, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/components/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Row } from '@/components/ui';
 import { useTheme } from '@/lib/theme';

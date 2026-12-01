@@ -2,7 +2,8 @@ import { WithGear } from '@/components/SettingsSheet';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { Donut } from '@/components/charts';
 import { CountUp, FadeIn, toast } from '@/components/motion';
 import { useKeyboardHeight } from '@/lib/keyboard';
@@ -50,7 +51,7 @@ export default function Nutrition() {
   const [saving, setSaving] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
 
-  const { refreshing, reload } = useLoader(async () => {
+  const { refreshing, reload, loading } = useLoader(async () => {
     const [res, hist] = await Promise.all([
       supabase.from('calories').select('*').eq('log_date', date).order('created_at'),
       supabase.from('calories').select('*').gte('log_date', lastNDays(45)[0]).order('created_at', { ascending: false }).limit(400),
@@ -185,7 +186,7 @@ export default function Nutrition() {
 
   const remaining = calT - tot.cal;
   return (
-    <Screen refreshing={refreshing} onRefresh={reload}>
+    <Screen refreshing={refreshing} onRefresh={reload} loading={loading}>
       <WithGear onGear={() => router.push('/goal-coach' as never)} label="Adjust goals">
         <DateStepper date={date} onChange={setDate} />
       </WithGear>

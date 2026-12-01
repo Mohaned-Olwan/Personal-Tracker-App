@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/typography';
 import { ProgressRing } from '@/components/charts';
 import { Btn, Card, H2, Muted, Row, Screen } from '@/components/ui';
 import { nextTopic, progressOf, type LearningRoadmap, type ProgressRow } from '@/lib/learning';

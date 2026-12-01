@@ -1,28 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type TextStyle,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Alert, Animated, Dimensions, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { Text, TextInput } from '@/components/typography';
 import { addDays, prettyDate, today } from '@/lib/date';
 import { useKeyboardHeight } from '@/lib/keyboard';
-import { radius, useTheme } from '@/lib/theme';
-import { EASE, FadeIn, StaggerCtx, tap, usePressScale } from './motion';
+import { radius, shadow, space, tint, useTheme } from '@/lib/theme';
+import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { DUR, EASE, FadeIn, R, R_EASE, SkeletonCards, StaggerCtx, tap, usePop, usePressScale, useReduceMotion } from './motion';
 import { DateField } from './pickers';
+import { useHeaderInset } from './headerInset';
+import { chooseAsync } from './ChoiceHost';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -34,12 +21,15 @@ export function Screen({
   refreshing,
   onRefresh,
   contentStyle,
+  loading,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
+  /** First load in progress: show skeleton cards instead of an empty screen. */
+  loading?: boolean;
 }) {
   const c = useTheme();
   const kb = useKeyboardHeight();
@@ -48,6 +38,7 @@ export function Screen({
   const counter = React.useRef(0);
   const stagger = React.useMemo(() => ({ next: () => counter.current++ }), []);
   const bg = c.gradient ? 'transparent' : c.bg;
+  const top = useHeaderInset();
 
   // Native: when the keyboard opens, scroll the focused field above it.
   React.useEffect(() => {
@@ -65,21 +56,23 @@ export function Screen({
 
   const inner = (
     <StaggerCtx.Provider value={stagger}>
-      <View style={[styles.inner, contentStyle]}>{children}</View>
+      <View style={[styles.inner, contentStyle]}>{loading ? <SkeletonCards /> : children}</View>
     </StaggerCtx.Provider>
   );
-  if (!scroll) return <View style={[styles.flex, { backgroundColor: bg, paddingBottom: kb }]}>{inner}</View>;
+  if (!scroll) return <View style={[styles.flex, { backgroundColor: bg, paddingBottom: kb, paddingTop: top }]}>{inner}</View>;
   return (
     <ScrollView
       ref={ref as never}
       style={[styles.flex, { backgroundColor: bg }]}
-      contentContainerStyle={[styles.scrollContent, { paddingBottom: kb }]}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: kb, paddingTop: top }]}
+      scrollIndicatorInsets={{ top }}
       keyboardShouldPersistTaps="handled"
+      overScrollMode="never"
       onScroll={(e) => (y.current = e.nativeEvent.contentOffset.y)}
       scrollEventThrottle={32}
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.accent} />
+          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.accent} colors={[c.accent]} progressBackgroundColor={c.card} progressViewOffset={top} />
         ) : undefined
       }
     >
@@ -107,10 +100,11 @@ export function Card({
   const { flex, flexBasis, flexGrow, flexShrink, minWidth, maxWidth, width, alignSelf, ...inner } = flat;
   const outer: ViewStyle = { flex, flexBasis, flexGrow, flexShrink, minWidth, maxWidth, width, alignSelf };
   const hasOuter = Object.values(outer).some((v) => v !== undefined);
-  const base = [styles.card, { backgroundColor: c.card, borderColor: c.border }, glass, inner];
+  const base = [styles.card, { backgroundColor: c.card, borderColor: c.border }, shadow(c.dark), glass, inner];
   const body = onPress ? (
-    <Animated.View style={[press.style, !animate && hasOuter ? outer : null]}>
+    <R.View style={[press.style, !animate && hasOuter ? outer : null]}>
       <Pressable
+        accessibilityRole="button"
         onPress={() => {
           tap();
           onPress();
@@ -121,7 +115,7 @@ export function Card({
       >
         {children}
       </Pressable>
-    </Animated.View>
+    </R.View>
   ) : (
     <View style={[base, !animate && hasOuter ? outer : null]}>{children}</View>
   );
@@ -132,23 +126,24 @@ export function Row({
   children,
   style,
   gap = 8,
+  ...a11y
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   gap?: number;
-}) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
+} & Pick<ViewProps, 'accessible' | 'accessibilityLabel' | 'accessibilityRole'>) {
+  return <View {...a11y} style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
 }
 
 /* ---------- text ---------- */
 
 export function H1({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  return <Text style={[styles.h1, { color: c.text }, style]}>{children}</Text>;
+  return <Text accessibilityRole="header" style={[styles.h1, { color: c.text }, style]}>{children}</Text>;
 }
 export function H2({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   const c = useTheme();
-  return <Text style={[styles.h2, { color: c.text }, style]}>{children}</Text>;
+  return <Text accessibilityRole="header" style={[styles.h2, { color: c.text }, style]}>{children}</Text>;
 }
 export function T({
   children,
@@ -222,9 +217,15 @@ export function Btn({
   const press = usePressScale(0.97);
   const flexStyle = StyleSheet.flatten(style) ?? {};
   return (
-    <Animated.View style={[press.style, flexStyle.flex != null ? { flex: flexStyle.flex } : null, flexStyle.alignSelf ? { alignSelf: flexStyle.alignSelf } : null]}>
+    <R.View style={[press.style, flexStyle.flex != null ? { flex: flexStyle.flex } : null, flexStyle.alignSelf ? { alignSelf: flexStyle.alignSelf } : null]}>
     <Pressable
-      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       disabled={disabled || loading}
@@ -245,7 +246,7 @@ export function Btn({
         </Row>
       )}
     </Pressable>
-    </Animated.View>
+    </R.View>
   );
 }
 
@@ -265,9 +266,13 @@ export function IconBtn({
   const c = useTheme();
   return (
     <Pressable
-      onPress={onPress}
-      hitSlop={10}
-      accessibilityLabel={label}
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label ?? String(name).replace(/-outline$|-sharp$/, '').replace(/-/g, ' ')}
       style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}
     >
       <Ionicons name={name} size={size} color={color ?? c.muted} />
@@ -287,6 +292,7 @@ export function Field({
       {label ? <Label>{label}</Label> : null}
       <TextInput
         placeholderTextColor={c.muted}
+        accessibilityLabel={label ?? props.placeholder}
         {...props}
         style={[
           styles.input,
@@ -313,7 +319,14 @@ export function Chip({
   const c = useTheme();
   return (
     <Pressable
-      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!active }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      onPress={() => {
+        tap();
+        onPress?.();
+      }}
       style={({ pressed }) => [
         styles.chip,
         {
@@ -341,17 +354,51 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   const c = useTheme();
+  const [w, setW] = React.useState(0);
+  const n = options.length;
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
+  const PAD = 4, GAP = 4;
+  const itemW = w ? (w - PAD * 2 - GAP * (n - 1)) / n : 0;
+  const x = useSharedValue(0);
+  const ready = React.useRef(false);
+  React.useEffect(() => {
+    if (!itemW) return;
+    const to = idx * (itemW + GAP);
+    // first layout: jump; afterwards: slide
+    x.value = ready.current ? withTiming(to, { duration: DUR.fast, easing: R_EASE }) : to;
+    ready.current = true;
+  }, [idx, itemW, x]);
+  const ind = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
-    <View style={[styles.segment, { backgroundColor: c.cardAlt, borderColor: c.border }]}>
+    <View
+      accessibilityRole="tablist"
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={[styles.segment, { backgroundColor: c.cardAlt, borderColor: c.border }]}
+    >
+      {itemW ? (
+        <R.View
+          pointerEvents="none"
+          style={[
+            { position: 'absolute', top: PAD, bottom: PAD, left: PAD, width: itemW, borderRadius: radius.sm, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: tint(c.accent, 0.45) },
+            ind,
+          ]}
+        />
+      ) : null}
       {options.map((o) => {
         const active = o.value === value;
         return (
           <Pressable
             key={o.value}
-            onPress={() => onChange(o.value)}
-            style={[styles.segmentItem, active && { backgroundColor: c.card, borderColor: c.border }]}
+            accessibilityRole="tab"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected: active }}
+            onPress={() => {
+              if (!active) tap();
+              onChange(o.value);
+            }}
+            style={({ pressed }) => [styles.segmentItem, { opacity: pressed && !active ? 0.7 : 1 }, !itemW && active && { backgroundColor: c.accentSoft, borderColor: tint(c.accent, 0.45) }]}
           >
-            <Text style={{ color: active ? c.text : c.muted, fontWeight: '500', fontSize: 13 }}>{o.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: active ? c.accent : c.text, opacity: active ? 1 : 0.78, fontWeight: active ? '600' : '500', fontSize: 13 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -364,32 +411,35 @@ export function Check({
   onPress,
   size = 24,
   color,
+  label,
 }: {
   checked: boolean;
   onPress?: () => void;
   size?: number;
   color?: string;
+  label?: string;
 }) {
   const c = useTheme();
   const col = color ?? c.accent;
-  const s = React.useRef(new Animated.Value(1)).current;
+  const { style: popStyle, pop } = usePop();
   const prev = React.useRef(checked);
   React.useEffect(() => {
-    if (checked && !prev.current) {
-      s.setValue(0.85);
-      Animated.timing(s, { toValue: 1, duration: 160, easing: EASE, useNativeDriver: Platform.OS !== 'web' }).start();
-    }
+    if (checked && !prev.current) pop();
     prev.current = checked;
-  }, [checked, s]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checked]);
   return (
     <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
       onPress={() => {
-        if (!checked) tap('success');
+        tap(checked ? 'light' : 'success');
         onPress?.();
       }}
-      hitSlop={8}
+      hitSlop={Math.max(8, (44 - size) / 2)}
     >
-      <Animated.View
+      <R.View
         style={[
           styles.check,
           {
@@ -397,12 +447,12 @@ export function Check({
             height: size,
             borderColor: checked ? col : c.border,
             backgroundColor: checked ? col : 'transparent',
-            transform: [{ scale: s }],
           },
+          popStyle,
         ]}
       >
         {checked ? <Ionicons name="checkmark" size={size - 6} color={c.accentText} /> : null}
-      </Animated.View>
+      </R.View>
     </Pressable>
   );
 }
@@ -463,12 +513,15 @@ export function Progress({
 }
 
 function AnimatedFill({ pct, color }: { pct: number; color: string }) {
-  const v = React.useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
+  const v = useSharedValue(reduce ? Math.max(0, Math.min(1, pct)) : 0);
   React.useEffect(() => {
-    Animated.timing(v, { toValue: Math.max(0, Math.min(1, pct)), duration: 500, easing: EASE, useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [pct, v]);
-  // transform (native thread) instead of width (layout every frame)
-  return <Animated.View style={[styles.fill, { width: '100%', backgroundColor: color, transformOrigin: 'left', transform: [{ scaleX: v }] }]} />;
+    const to = Math.max(0, Math.min(1, pct));
+    v.value = reduce ? to : withTiming(to, { duration: DUR.slow, easing: R_EASE });
+  }, [pct, v, reduce]);
+  // transform (UI thread) instead of width (layout every frame)
+  const st = useAnimatedStyle(() => ({ transform: [{ scaleX: v.value }] }));
+  return <R.View style={[styles.fill, { width: '100%', backgroundColor: color, transformOrigin: 'left' }, st]} />;
 }
 
 export function Stat({
@@ -490,9 +543,9 @@ export function Stat({
     <View style={[styles.stat, { backgroundColor: c.card, borderColor: c.border }]}>
       <Row gap={8}>
         {icon ? <Ionicons name={icon} size={14} color={c.muted} /> : null}
-        <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: c.muted, fontSize: 12, fontWeight: '600', letterSpacing: 0.4, textTransform: 'uppercase' }}>{label}</Text>
       </Row>
-      <Text style={{ color, fontSize: 24, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Text accessibilityLabel={`${label} ${value}`} style={{ color, fontSize: 28, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{value}</Text>
       {sub ? <Text style={{ color: c.muted, fontSize: 12 }}>{sub}</Text> : null}
     </View>
   );
@@ -570,11 +623,26 @@ export function Empty({ text, icon = 'sparkles-outline' }: { text: string; icon?
   );
 }
 
-export function Loading() {
+export function Loading({ slowHint }: { slowHint?: boolean }) {
   const c = useTheme();
+  const [slow, setSlow] = React.useState(false);
+  React.useEffect(() => {
+    if (!slowHint) return;
+    const t = setTimeout(() => setSlow(true), 12000);
+    return () => clearTimeout(t);
+  }, [slowHint]);
   return (
-    <View style={[styles.flex, { alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }]}>
+    <View style={[styles.flex, { alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg, gap: 16, padding: 24 }]} accessibilityLabel="Loading" accessibilityRole="progressbar">
       <ActivityIndicator color={c.accent} size="large" />
+      {slow ? (
+        <>
+          <Text style={{ color: c.muted, textAlign: 'center' }}>This is taking longer than usual</Text>
+          <Pressable accessibilityRole="button" onPress={() => (Platform.OS === 'web' ? window.location.reload() : null)}
+            style={{ minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: c.border }}>
+            <Text style={{ color: c.text }}>{Platform.OS === 'web' ? 'Reload' : 'Still loading…'}</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -591,14 +659,10 @@ export function notify(title: string, message?: string) {
   else Alert.alert(title, message);
 }
 
-export function confirmAsync(title: string, message?: string, destructiveLabel = 'Delete'): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(message ? `${title}\n\n${message}` : title));
-  return new Promise((resolve) =>
-    Alert.alert(title, message, [
-      { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-      { text: destructiveLabel, style: 'destructive', onPress: () => resolve(true) },
-    ]),
-  );
+/** Themed confirm dialog (same look on web, Android and iOS). */
+export async function confirmAsync(title: string, message?: string, destructiveLabel = 'Delete'): Promise<boolean> {
+  const r = await chooseAsync(title, message, [{ value: 'yes', label: destructiveLabel, primary: true, danger: /delete|remove|clear/i.test(destructiveLabel) }]);
+  return r === 'yes';
 }
 
 export const num = (s: string): number => {
@@ -615,7 +679,7 @@ const styles = StyleSheet.create({
   h2: { fontSize: 17, fontWeight: '500' },
   t: { fontSize: 15, lineHeight: 22 },
   muted: { fontSize: 13, lineHeight: 20 },
-  label: { fontSize: 13, fontWeight: '500' },
+  label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.4, textTransform: 'uppercase' },
   btn: {
     minHeight: 48,
     paddingHorizontal: 20,
@@ -625,14 +689,16 @@ const styles = StyleSheet.create({
   },
   btnSmall: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.sm },
   btnText: { fontWeight: '500', fontSize: 15 },
-  iconBtn: { padding: 8, borderRadius: radius.sm },
+  iconBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   input: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 16, minHeight: 48, fontSize: 15 },
-  chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: space(3), minHeight: 36, justifyContent: 'center' },
   segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, padding: 4, gap: 4 },
   segmentItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: 4,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: 'transparent',

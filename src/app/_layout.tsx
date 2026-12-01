@@ -1,8 +1,14 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
+import * as NavigationBar from 'expo-navigation-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import React, { useEffect, useRef } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/typography';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ChoiceHost } from '@/components/ChoiceHost';
 import { Backdrop, ToastHost } from '@/components/motion';
@@ -27,17 +33,43 @@ function ThemeSync() {
   return null;
 }
 
+/** The account couldn't load (offline, server hiccup): never a blank screen, always a way out. */
+function LoadFailed() {
+  const c = useTheme();
+  const { retryLoad, signOut, loadError } = useAuth();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
+      <Ionicons name="cloud-offline-outline" size={40} color={c.muted} />
+      <Text style={{ color: c.text, fontSize: 20, fontWeight: '500', textAlign: 'center' }} accessibilityRole="header">Couldn't load your account</Text>
+      <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center', maxWidth: 360 }}>
+        Check your connection and try again. Your data is safe.
+      </Text>
+      {loadError ? <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center', maxWidth: 360 }}>{loadError.slice(0, 160)}</Text> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={retryLoad}
+        style={({ pressed }) => ({ backgroundColor: c.accent, paddingHorizontal: 24, minHeight: 48, justifyContent: 'center', borderRadius: 12, opacity: pressed ? 0.85 : 1 })}>
+        <Text style={{ color: c.accentText, fontWeight: '600' }}>Try again</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => signOut()} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: c.muted }}>Sign out</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function RootStack() {
   const { status } = useAuth();
   const c = useTheme();
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(c.bg).catch(() => {});
-  }, [c.bg]);
+    // Android navigation bar buttons follow the theme (edge-to-edge: the bar itself is see-through)
+    if (Platform.OS === 'android') NavigationBar.setStyle(c.dark ? 'light' : 'dark');
+  }, [c.bg, c.dark]);
 
   // Don't mount the navigator until we know who the user is; the guards below
   // then resolve the initial URL (incl. the web OAuth ?code= return) correctly.
-  if (status === 'loading') return <Loading />;
+  if (status === 'loading') return <Loading slowHint />;
+  if (status === 'error') return <LoadFailed />;
 
   // The navigator paints its own background; make it transparent so the theme Backdrop shows.
   const base = c.dark ? DarkTheme : DefaultTheme;
@@ -95,8 +127,49 @@ function useServiceWorker() {
   }, []);
 }
 
+/** Web: a stale page whose code chunks are gone after a deploy reloads itself once instead of breaking. */
+function useChunkErrorReload() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const isChunk = (m: string) => /loading (css )?chunk|dynamically imported module|importing a module script|unknown module/i.test(m);
+    const reloadOnce = (m: string) => {
+      if (!isChunk(m)) return;
+      try {
+        if (sessionStorage.getItem('kai-reloaded') === '1') return;
+        sessionStorage.setItem('kai-reloaded', '1');
+      } catch {
+        /* storage blocked: reload anyway */
+      }
+      window.location.reload();
+    };
+    const onErr = (e: ErrorEvent) => reloadOnce(String(e?.message ?? ''));
+    const onRej = (e: PromiseRejectionEvent) => reloadOnce(String((e?.reason as Error)?.message ?? e?.reason ?? ''));
+    window.addEventListener('error', onErr);
+    window.addEventListener('unhandledrejection', onRej);
+    return () => {
+      window.removeEventListener('error', onErr);
+      window.removeEventListener('unhandledrejection', onRej);
+    };
+  }, []);
+}
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function RootLayout() {
   useServiceWorker();
+  useChunkErrorReload();
+  // One font everywhere. If loading fails or is slow, the app still opens (system font) instead of hanging.
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const [giveUp, setGiveUp] = React.useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setGiveUp(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const ready = fontsLoaded || !!fontError || giveUp;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+  if (!ready) return null;
   return (
     <SafeAreaProvider>
       <ThemeProvider>
