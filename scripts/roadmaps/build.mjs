@@ -382,12 +382,25 @@ async function rmshRoadmaps() {
         const byId = new Map(nodes.map((n) => [n.id, n]));
         const tops = nodes.filter((n) => n.type === 'topic').sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
         const kids = new Map(tops.map((t) => [t.id, []]));
-        for (const sub of nodes.filter((n) => n.type === 'subtopic')) {
-          let parent = null;
-          for (const e of api.edges ?? []) {
-            const other = e.source === sub.id ? e.target : e.target === sub.id ? e.source : null;
-            if (other && byId.get(other)?.type === 'topic') { parent = other; break; }
+        // parent = topic linked by an edge, or reached through other linked subtopics; else the nearest topic
+        const adj = new Map();
+        for (const e of api.edges ?? []) for (const [x, y] of [[e.source, e.target], [e.target, e.source]]) adj.set(x, [...(adj.get(x) ?? []), y]);
+        const linkedTopic = (start) => {
+          const seen = new Set([start]); let q = [start];
+          for (let d = 0; d < 4 && q.length; d++) {
+            const nq = [];
+            for (const id of q) for (const o of adj.get(id) ?? []) {
+              if (seen.has(o)) continue; seen.add(o);
+              const t = byId.get(o)?.type;
+              if (t === 'topic') return o;
+              if (t === 'subtopic') nq.push(o);
+            }
+            q = nq;
           }
+          return null;
+        };
+        for (const sub of nodes.filter((n) => n.type === 'subtopic')) {
+          let parent = linkedTopic(sub.id);
           if (!parent && tops.length) parent = tops.reduce((b, t) => (Math.hypot(t.position.x - sub.position.x, t.position.y - sub.position.y) < Math.hypot(b.position.x - sub.position.x, b.position.y - sub.position.y) ? t : b)).id;
           kids.get(parent)?.push(sub);
         }
