@@ -14,7 +14,16 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) =>
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('kai-shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    // Keep the newest two versions: a page that was opened before this update can still load its files
+    // until it reloads (the app reloads itself when the new version takes over).
+    caches
+      .keys()
+      .then((keys) => {
+        const mine = keys.filter((k) => k.startsWith('kai-shell-'));
+        const old = mine.filter((k) => k !== SHELL).slice(0, -1); // caches.keys() is oldest first
+        return Promise.all(old.map((k) => caches.delete(k)));
+      })
+      .then(() => self.clients.claim()),
   ),
 );
 

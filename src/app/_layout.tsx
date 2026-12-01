@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } fro
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ChoiceHost } from '@/components/ChoiceHost';
 import { Backdrop, ToastHost } from '@/components/motion';
@@ -81,6 +81,15 @@ function useServiceWorker() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
     const base = baseUrl();
+    // When a new version takes over an already-open page, reload so the page and its files match
+    // (an old page asking for files of a deleted version used to show a black screen).
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
     navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {});
   }, []);
 }
@@ -99,5 +108,54 @@ export default function RootLayout() {
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+/**
+ * Safety net for every screen: a page that fails to load (e.g. its file belongs to an older
+ * version) reloads once on web; otherwise you get a message and buttons instead of a blank screen.
+ */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const msg = String(error?.message ?? error);
+  const isLoadError = /loading (css )?chunk|dynamically imported module|importing a module script|failed to fetch|unknown module|loading module/i.test(msg);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isLoadError) return;
+    try {
+      if (sessionStorage.getItem('kai-reloaded') !== '1') {
+        sessionStorage.setItem('kai-reloaded', '1');
+        window.location.reload();
+        return;
+      }
+    } catch {
+      /* storage blocked */
+    }
+  }, [isLoadError]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const t = setTimeout(() => {
+      try {
+        sessionStorage.removeItem('kai-reloaded');
+      } catch {
+        /* ignore */
+      }
+    }, 10000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0B0B0F', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 }}>
+      <Text style={{ color: '#F5F5F7', fontSize: 20, fontWeight: '500', textAlign: 'center' }}>
+        {isLoadError ? 'Kai was updated' : 'Something went wrong'}
+      </Text>
+      <Text style={{ color: '#9CA3AF', fontSize: 14, textAlign: 'center', maxWidth: 360 }}>
+        {isLoadError ? 'Reload to get the latest version.' : 'Your data is safe. Try again, and if it keeps happening send a screenshot of this.'}
+      </Text>
+      {!isLoadError ? <Text style={{ color: '#6B7280', fontSize: 12, textAlign: 'center', maxWidth: 360 }}>{msg.slice(0, 200)}</Text> : null}
+      <Pressable
+        onPress={() => (Platform.OS === 'web' ? window.location.reload() : retry())}
+        style={{ backgroundColor: '#FACC15', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+      >
+        <Text style={{ color: '#111', fontWeight: '600' }}>{Platform.OS === 'web' ? 'Reload' : 'Try again'}</Text>
+      </Pressable>
+    </View>
   );
 }
