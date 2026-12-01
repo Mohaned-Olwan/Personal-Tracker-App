@@ -299,6 +299,8 @@ export type Debt = {
   is_settled: boolean;
   settled_at: string | null;
   created_at: string;
+  /** money entry made when this was settled into the balance */
+  finance_id?: string | null;
 };
 
 /** "HH:MM:SS" | "HH:MM" → "HH:MM" */

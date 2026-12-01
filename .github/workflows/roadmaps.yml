@@ -1,0 +1,56 @@
+name: Build learning catalog
+
+# Nightly: pull the learning sources, convert them into Kai's one format, and publish to the
+# `roadmaps-data` branch. The app reads:
+#   https://raw.githubusercontent.com/Mohaned-Olwan/Personal-Tracker-App/roadmaps-data/catalog.json
+# If a source changes its format the job fails (GitHub emails you) and the last good catalog stays live.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *' # 03:17 Cairo
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/roadmaps/**'
+      - '.github/workflows/roadmaps.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roadmaps
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch sources
+        run: |
+          mkdir -p sources && cd sources
+          for r in computer-science math data-science; do
+            git clone -q --depth 1 https://github.com/ossu/$r ossu-$r
+          done
+          # roadmap.sh: names only (no file contents downloaded) - its license forbids reusing content
+          git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/kamranahmedse/developer-roadmap roadmap-sh
+
+      - name: Convert
+        run: node scripts/roadmaps/build.mjs sources out
+
+      - name: Publish to roadmaps-data branch
+        run: |
+          cd out
+          git init -q -b roadmaps-data
+          git config user.name "kai-catalog-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Catalog $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" roadmaps-data

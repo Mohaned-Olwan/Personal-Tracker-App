@@ -4,6 +4,7 @@ import * as SystemUI from 'expo-system-ui';
 import React, { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ChoiceHost } from '@/components/ChoiceHost';
 import { Backdrop, ToastHost } from '@/components/motion';
 import { ReminderSync } from '@/components/ReminderSync';
 import { Loading } from '@/components/ui';
@@ -94,6 +95,7 @@ export default function RootLayout() {
           <ReminderSync />
           <RootStack />
           <ToastHost />
+          <ChoiceHost />
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

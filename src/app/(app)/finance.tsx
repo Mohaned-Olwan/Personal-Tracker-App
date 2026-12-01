@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { chooseAsync } from '@/components/ChoiceHost';
 import { toast } from '@/components/motion';
 import { DateField } from '@/components/pickers';
 import {
@@ -24,6 +25,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { addDays, prettyDate, startOfMonth, today } from '@/lib/date';
 import { fmtMoney, sum } from '@/lib/stats';
+import { uuid } from '@/lib/offline';
 import { supabase } from '@/lib/supabase';
 import { tint, useTheme } from '@/lib/theme';
 import type { Debt, FinanceRow } from '@/lib/types';
@@ -68,6 +70,7 @@ function Finance() {
   const [expenses, setExpenses] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<FinanceRow | null>(null);
 
   const { refreshing, reload } = useLoader(async () => {
     let q = supabase.from('finance').select('*').order('log_date', { ascending: false }).order('created_at', { ascending: false });
@@ -85,16 +88,30 @@ function Finance() {
     const e = num(expenses);
     if (!i && !e) return notify('Enter income or an expense');
     setBusy(true);
-    const { error } = await supabase
-      .from('finance')
-      .insert({ user_id: session!.user.id, log_date: date, income: i, expenses: e, note: note.trim() || null });
+    const row = { log_date: date, income: i, expenses: e, note: note.trim() || null };
+    const { error } = editing
+      ? await supabase.from('finance').update(row).eq('id', editing.id)
+      : await supabase.from('finance').insert({ ...row, user_id: session!.user.id });
     setBusy(false);
     if (error) return notify('Save failed', error.message);
-    toast(i ? `+${fmtMoney(i)} income logged` : `-${fmtMoney(e)} expense logged`, { icon: 'wallet' });
+    toast(editing ? 'Entry updated' : i ? `+${fmtMoney(i)} income logged` : `-${fmtMoney(e)} expense logged`, { icon: 'wallet' });
+    clearForm();
+    reload();
+  };
+
+  const clearForm = () => {
+    setEditing(null);
     setIncome('');
     setExpenses('');
     setNote('');
-    reload();
+    setDate(today());
+  };
+  const startEdit = (r: FinanceRow) => {
+    setEditing(r);
+    setDate(r.log_date);
+    setIncome(r.income ? String(r.income) : '');
+    setExpenses(r.expenses ? String(r.expenses) : '');
+    setNote(r.note ?? '');
   };
 
   const remove = async (r: FinanceRow) => {
@@ -125,23 +142,28 @@ function Finance() {
       </Row>
 
       <Card>
-        <H2>Add entry</H2>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H2>{editing ? 'Edit entry' : 'Add entry'}</H2>
+          {editing ? <Btn small title="Cancel" variant="ghost" onPress={clearForm} /> : null}
+        </Row>
         <DateStepper date={date} onChange={setDate} />
         <Row gap={12}>
           <Field containerStyle={{ flex: 1 }} label="Income" value={income} onChangeText={setIncome} keyboardType="decimal-pad" placeholder="0" />
           <Field containerStyle={{ flex: 1 }} label="Expenses" value={expenses} onChangeText={setExpenses} keyboardType="decimal-pad" placeholder="0" />
         </Row>
         <Field label="Note" value={note} onChangeText={setNote} placeholder="Salary, groceries, delivery…" />
-        <Btn title="Save" onPress={save} loading={busy} />
+        <Btn title={editing ? 'Save changes' : 'Save'} onPress={save} loading={busy} />
       </Card>
 
       <Card>
         <H2>Entries</H2>
+        {rows.length ? <Muted>Tap an entry to edit it</Muted> : null}
         {rows.length === 0 ? <Empty text="No entries in this period" icon="cash-outline" /> : null}
         {rows.map((r, i) => (
           <View key={r.id}>
             {i > 0 ? <Divider /> : null}
-            <Row>
+            <Row style={editing?.id === r.id ? { backgroundColor: tint(c.accent, 0.08), borderRadius: 8 } : undefined}>
+              <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => startEdit(r)} accessibilityLabel="Edit entry">
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontWeight: '500' }}>{r.note || (r.income ? 'Income' : 'Expense')}</Text>
                 <Muted>{prettyDate(r.log_date)}</Muted>
@@ -150,6 +172,7 @@ function Finance() {
                 {r.income ? <Text style={{ color: c.accent, fontWeight: '600' }}>+{fmtMoney(r.income)}</Text> : null}
                 {r.expenses ? <Text style={{ color: c.danger, fontWeight: '600' }}>-{fmtMoney(r.expenses)}</Text> : null}
               </View>
+              </Pressable>
               <IconBtn name="trash-outline" color={c.danger} onPress={() => remove(r)} label="Delete entry" />
             </Row>
           </View>
@@ -211,11 +234,41 @@ function Debts() {
   };
 
   const settle = async (d: Debt) => {
-    const is_settled = !d.is_settled;
-    setDebts((ds) => ds.map((x) => (x.id === d.id ? { ...x, is_settled } : x)));
-    const { error } = await supabase.from('debts').update({ is_settled, settled_at: is_settled ? new Date().toISOString() : null }).eq('id', d.id);
+    const amt = Number(d.amount);
+    // Undo: un-settle, and remove the money entry it created (if any)
+    if (d.is_settled) {
+      if (d.finance_id) await supabase.from('finance').delete().eq('id', d.finance_id);
+      setDebts((ds) => ds.map((x) => (x.id === d.id ? { ...x, is_settled: false, finance_id: null } : x)));
+      const { error } = await supabase.from('debts').update({ is_settled: false, settled_at: null, finance_id: null }).eq('id', d.id);
+      if (error) return notify('Failed', error.message);
+      return toast(d.finance_id ? 'Reopened · balance entry removed' : 'Reopened', { icon: 'arrow-undo' });
+    }
+    const owedToMe = d.direction === 'owed_to_me';
+    const pick = await chooseAsync<'balance' | 'only'>(
+      owedToMe ? `${d.person} paid you ${fmtMoney(amt)}?` : `You paid ${d.person} ${fmtMoney(amt)}?`,
+      owedToMe ? 'Should this money go into your main balance?' : 'Should this come out of your main balance?',
+      [
+        owedToMe
+          ? { value: 'balance', label: 'Yes, add it to my balance', sub: `Logs +${fmtMoney(amt)} as income today`, primary: true }
+          : { value: 'balance', label: 'Yes, take it from my balance', sub: `Logs -${fmtMoney(amt)} as an expense today`, primary: true },
+        { value: 'only', label: 'No, just mark it as settled', sub: "Your balance doesn't change" },
+      ],
+    );
+    if (!pick) return;
+    let finance_id: string | null = null;
+    if (pick === 'balance') {
+      finance_id = uuid();
+      const { error } = await supabase.from('finance').insert({
+        id: finance_id, user_id: session!.user.id, log_date: today(),
+        income: owedToMe ? amt : 0, expenses: owedToMe ? 0 : amt,
+        note: owedToMe ? `Debt paid back by ${d.person}` : `Paid back ${d.person}`,
+      });
+      if (error) return notify('Failed', error.message);
+    }
+    setDebts((ds) => ds.map((x) => (x.id === d.id ? { ...x, is_settled: true, finance_id } : x)));
+    const { error } = await supabase.from('debts').update({ is_settled: true, settled_at: new Date().toISOString(), finance_id }).eq('id', d.id);
     if (error) return notify('Failed', error.message);
-    if (is_settled) toast('Settled', { icon: 'checkmark-done' });
+    toast(pick === 'balance' ? (owedToMe ? `Settled · +${fmtMoney(amt)} to balance` : `Settled · -${fmtMoney(amt)} from balance`) : 'Settled', { icon: 'checkmark-done' });
   };
   const remove = async (d: Debt) => {
     if (!(await confirmAsync(`Delete this debt with ${d.person}?`))) return;

@@ -11,6 +11,8 @@ on:
     paths-ignore:
       - '**.md'
       - '.github/workflows/deploy-web.yml'
+      - '.github/workflows/roadmaps.yml'
+      - 'scripts/roadmaps/**'
 
 permissions:
   contents: write
