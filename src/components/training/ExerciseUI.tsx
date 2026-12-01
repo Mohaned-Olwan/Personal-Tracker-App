@@ -8,6 +8,7 @@ import { BODY_PARTS, cap, EQUIPMENT, fetchExercise, searchExercises, useExercise
 import { openLink } from '@/lib/learning';
 import { tint, useTheme } from '@/lib/theme';
 import { isTimedName } from '@/lib/splits';
+import { useHeaderInset } from '@/components/headerInset';
 
 const BLUE = '#818CF8';
 
@@ -138,13 +139,17 @@ export function ExerciseBrowser({ onPick, pickLabel, header }: { onPick: (r: ExR
   const [part, setPart] = useState<string | null>(null);
   const [equip, setEquip] = useState<string | null>(null);
   const list = useMemo(() => (rows ? searchExercises(rows, q, part, equip, 120) : []), [rows, q, part, equip]);
+  // as a full tab it sits under the floating top bar, so start below it (the picker sheet has its own header)
+  const inset = useHeaderInset();
+  const top = header ? inset : 0;
 
   return (
     <FlatList
       data={list}
       keyExtractor={(r) => r[0]}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 16, gap: 8, paddingBottom: 40, maxWidth: 760, width: '100%', alignSelf: 'center' }}
+      scrollIndicatorInsets={{ top }}
+      contentContainerStyle={{ padding: 16, paddingTop: 16 + top, gap: 8, paddingBottom: 40, maxWidth: 760, width: '100%', alignSelf: 'center' }}
       initialNumToRender={14}
       windowSize={7}
       ListHeaderComponent={
