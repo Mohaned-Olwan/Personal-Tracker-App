@@ -79,12 +79,40 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
     drop(i.id);
   };
 
-  const addAll = async () => {
+  /** Adds every readable item at once: the list clears right away and saving happens in the background. */
+  const addAll = () => {
     const ready = (items ?? []).filter((i) => i.status === 'pending' && i.amount && i.direction);
-    setBusy(true);
-    for (const i of ready) await add(i);
-    setBusy(false);
+    if (!ready.length) return;
+    const ids = new Set(ready.map((i) => i.id));
+    setItems((xs) => {
+      const n = (xs ?? []).filter((x) => !ids.has(x.id));
+      onChanged?.(n.length);
+      return n;
+    });
+    toast(`Adding ${ready.length} entries in the background`, { icon: 'cloud-upload' });
+    (async () => {
+      let done = 0;
+      try {
+        for (let k = 0; k < ready.length; k += 200) {
+          const part = ready.slice(k, k + 200);
+          const rows = part.map((i) => ({
+            id: uuid(), user_id: session!.user.id, log_date: toYMD(new Date(i.occurred_at)),
+            income: i.direction === 'in' ? Number(i.amount) : 0, expenses: i.direction === 'out' ? Number(i.amount) : 0, note: noteOf(i),
+          }));
+          const { error: e1 } = await supabase.from('finance').insert(rows);
+          if (e1) throw e1;
+          const { error: e2 } = await supabase.from('money_inbox').upsert(part.map((i, n) => ({ ...i, status: 'added', finance_id: rows[n].id })), { onConflict: 'id' });
+          if (e2) throw e2;
+          done += part.length;
+        }
+        toast(`Added ${done} entries to Money`, { icon: 'checkmark-done' });
+      } catch (e: any) {
+        notify(done ? `Added ${done} of ${ready.length}` : 'Add all failed', `${e?.message ?? e}. The rest are back in To review.`);
+        load().catch(() => {});
+      }
+    })();
   };
+  const [limit, setLimit] = useState(30);
 
   const sendPaste = async () => {
     if (!paste.trim()) return;
@@ -111,7 +139,8 @@ export function MoneyInbox({ onChanged }: { onChanged?: (pending: number) => voi
       {items && !items.length ? <Empty text="Nothing to review. New bank messages will show up here" icon="checkmark-done-outline" /> : null}
       {pending.length > 1 ? <Btn title={`Add all ${pending.length}`} icon="checkmark-done" onPress={addAll} disabled={busy} /> : null}
 
-      {(items ?? []).map((i) => <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} />)}
+      {(items ?? []).slice(0, limit).map((i) => <InboxCard key={i.id} i={i} onAdd={add} onDismiss={dismiss} />)}
+      {(items?.length ?? 0) > limit ? <Btn variant="ghost" title={`Show ${Math.min(30, items!.length - limit)} more (${items!.length - limit} left)`} onPress={() => setLimit(limit + 30)} /> : null}
 
       <Card>
         <H2>Paste a bank message</H2>

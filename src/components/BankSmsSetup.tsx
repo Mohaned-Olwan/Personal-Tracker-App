@@ -2,7 +2,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, Share, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { toast } from '@/components/motion';
 import { Btn, Card, Check, H2, Muted, notify, Row } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -108,15 +108,18 @@ function AndroidSetup() {
 
   const toggle = (a: string) => save(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a]);
 
+  const [prog, setProg] = useState<{ done: number; total: number; days: number } | null>(null);
   const runImport = async (days: number) => {
     setBusy(true);
+    setProg({ done: 0, total: 0, days });
     try {
-      const r = await importPast(picked, days);
+      const r = await importPast(picked, days, (done, total) => setProg({ done, total, days }));
       toast(r.read ? `Checked ${r.read} messages${r.restored ? `, ${r.restored} brought back` : ''}. See Money → To review` : 'No messages from these senders in that period', { icon: 'mail-unread' });
     } catch (e: any) {
       notify('Import failed', e?.message);
     } finally {
       setBusy(false);
+      setProg(null);
     }
   };
 
@@ -137,6 +140,7 @@ function AndroidSetup() {
 
   return (
     <View style={{ gap: 10 }}>
+      <ImportProgress p={prog} />
       <Text style={{ color: c.text, fontWeight: '600' }}>1. Tick your bank and wallet senders</Text>
       <Muted>Only these are read. Everything else on your phone is ignored.</Muted>
       {!senders ? <ActivityIndicator color={c.accent} /> : null}
@@ -162,6 +166,29 @@ function AndroidSetup() {
         </>
       ) : null}
     </View>
+  );
+}
+
+/** Full-screen progress while past messages are read and sent. */
+function ImportProgress({ p }: { p: { done: number; total: number; days: number } | null }) {
+  const c = useTheme();
+  const pct = p && p.total ? Math.round((p.done / p.total) * 100) : 0;
+  return (
+    <Modal visible={!!p} transparent animationType="fade" onRequestClose={() => {}}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <View style={{ backgroundColor: c.bg, borderRadius: 20, padding: 24, width: '100%', maxWidth: 360, gap: 14, borderWidth: 1, borderColor: c.border }}>
+          <Text style={{ color: c.text, fontSize: 18, fontWeight: '700' }}>Importing the last {p?.days} days</Text>
+          <Text style={{ color: c.accent, fontSize: 40, fontWeight: '700', textAlign: 'center' }}>{p?.total ? `${pct}%` : '…'}</Text>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: c.cardAlt, overflow: 'hidden' }}>
+            <View style={{ height: 8, width: `${pct}%`, backgroundColor: c.accent }} />
+          </View>
+          <Muted style={{ textAlign: 'center' }}>
+            {!p?.total ? 'Reading your bank messages…' : `${p.done} of ${p.total} messages`}
+          </Muted>
+          <Muted style={{ textAlign: 'center', fontSize: 12 }}>Keep Kai open until it finishes.</Muted>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

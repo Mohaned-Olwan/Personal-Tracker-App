@@ -49,10 +49,15 @@ export function configureReceiver(enabled: boolean, senders: string[], postUrl: 
   KaiSms!.setConfig(enabled, senders, postUrl);
 }
 
-async function post(messages: SmsMessage[], reimport = false): Promise<{ added: number; unparsed: number; restored: number }> {
+export type Progress = (done: number, total: number) => void;
+const CHUNK = 20; // small batches: steady progress, and unknown formats (AI) never make one request too slow
+
+async function post(messages: SmsMessage[], reimport = false, onProgress?: Progress): Promise<{ added: number; unparsed: number; restored: number }> {
   let added = 0, unparsed = 0, restored = 0;
-  for (let i = 0; i < messages.length; i += 100) {
-    const { data, error } = await supabase.functions.invoke('ingest-sms', { body: { messages: messages.slice(i, i + 100), reimport } });
+  onProgress?.(0, messages.length);
+  for (let i = 0; i < messages.length; i += CHUNK) {
+    const { data, error } = await supabase.functions.invoke('ingest-sms', { body: { messages: messages.slice(i, i + CHUNK), reimport } });
+    onProgress?.(Math.min(messages.length, i + CHUNK), messages.length);
     if (error) throw new Error(error.message);
     added += data?.added ?? 0;
     unparsed += data?.unparsed ?? 0;
@@ -65,7 +70,7 @@ async function post(messages: SmsMessage[], reimport = false): Promise<{ added: 
  * Sends new SMS from the chosen senders to the inbox: everything since the last sync (first time: `firstDays`),
  * plus anything the background receiver queued. Safe to call often; the server ignores duplicates.
  */
-export async function syncSms(senders: string[], firstDays = 30, reimport = false): Promise<{ added: number; unparsed: number; restored: number; read: number }> {
+export async function syncSms(senders: string[], firstDays = 30, reimport = false, onProgress?: Progress): Promise<{ added: number; unparsed: number; restored: number; read: number }> {
   if (!smsReadable || !senders.length || !(await hasSmsPermission())) return { added: 0, unparsed: 0, restored: 0, read: 0 };
   const last = Number((await AsyncStorage.getItem(LAST_SYNC)) ?? 0);
   const since = last || Date.now() - firstDays * 86_400_000;
@@ -78,7 +83,7 @@ export async function syncSms(senders: string[], firstDays = 30, reimport = fals
     seen.add(k);
     return true;
   });
-  const r = all.length ? await post(all, reimport) : { added: 0, unparsed: 0, restored: 0 };
+  const r = all.length ? await post(all, reimport, onProgress) : { added: 0, unparsed: 0, restored: 0 };
   await AsyncStorage.setItem(LAST_SYNC, String(now));
   return { ...r, read: all.length };
 }
@@ -87,9 +92,9 @@ export async function syncSms(senders: string[], firstDays = 30, reimport = fals
  * Re-read the last `days` days (Settings → "Last 30/90 days"). Anything you dismissed, or added and later deleted
  * from Entries, goes back to To review. Items still in Entries are not duplicated.
  */
-export async function importPast(senders: string[], days: number) {
+export async function importPast(senders: string[], days: number, onProgress?: Progress) {
   await AsyncStorage.removeItem(LAST_SYNC);
-  return syncSms(senders, days, true);
+  return syncSms(senders, days, true, onProgress);
 }
 
 /** Paste a message by hand (any platform). */
