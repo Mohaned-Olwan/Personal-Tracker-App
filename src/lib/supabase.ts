@@ -42,8 +42,8 @@ setProbe(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 // a background save the server rejected: say so once (the screen re-reads, so the item disappears)
 let lastSyncErr = 0;
-setSyncErrorHandler(() => {
+setSyncErrorHandler((why) => {
   if (Date.now() - lastSyncErr < 8000) return;
   lastSyncErr = Date.now();
-  import('@/components/motion').then(({ toast }) => toast("A change couldn't be saved", { icon: 'cloud-offline', tone: 'bad' })).catch(() => {});
+  import('@/components/motion').then(({ toast }) => toast(`The server rejected a change (${why.split(' ')[0]})`, { icon: 'cloud-offline', tone: 'bad' })).catch(() => {});
 });

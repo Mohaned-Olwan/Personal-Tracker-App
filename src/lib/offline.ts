@@ -150,7 +150,16 @@ async function writeEntry(key: string, e: Entry) {
 /* Queue of changes made offline                                       */
 /* ------------------------------------------------------------------ */
 
-type Op = { id: string; method: string; url: string; headers: Record<string, string>; body: string | null; at: number };
+type Op = { id: string; method: string; url: string; headers: Record<string, string>; body: string | null; at: number; tries?: number };
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** Try a stuck change again later: 5s, 10s, 20s … up to 5 minutes. */
+const retryLater = (tries: number) => {
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    flushQueue();
+  }, Math.min(300_000, 5000 * 2 ** Math.min(tries - 1, 6)));
+};
 const QKEY = 'oq';
 let queue: Op[] = [];
 const saveQueue = () => {
@@ -212,8 +221,11 @@ export function flushQueue(): Promise<void> {
       const token = tokenProvider ? await tokenProvider().catch(() => null) : null;
       while (queue.length) {
         const op = queue[0];
-        const headers = { ...op.headers };
-        if (token) headers.Authorization = `Bearer ${token}`;
+        // header names may be stored lower-case (native Headers): replace, never send two Authorization headers
+        const headers: Record<string, string> = {};
+        for (const [k, v] of Object.entries(op.headers)) if (k.toLowerCase() !== 'authorization' && k.toLowerCase() !== 'content-length') headers[k] = v;
+        const stale = Object.entries(op.headers).find(([k]) => k.toLowerCase() === 'authorization')?.[1];
+        if (token || stale) headers.Authorization = token ? `Bearer ${token}` : stale!;
         let res: Response;
         try {
           res = await realFetch(op.url, { method: op.method, headers, body: op.body ?? undefined });
@@ -222,12 +234,29 @@ export function flushQueue(): Promise<void> {
           return; // still offline: keep everything queued
         }
         setStatus({ online: true });
-        if (res.status === 401) return; // signed out / token not refreshed yet: try later
-        if (res.status >= 500) return; // server trouble: try later
+        if (res.status === 401) return void retryLater(2); // signed out / token not refreshed yet: try later
+        if (res.status >= 500) return void retryLater((op.tries = (op.tries ?? 0) + 1)); // server trouble: try later
         // 2xx done; 409 = it already arrived earlier (same id); other 4xx can never succeed, so drop it
         if (!res.ok && res.status !== 409) {
-          console.warn('sync dropped a change', op.method, op.url, res.status);
-          onDropped?.(tableOf(op.url));
+          // Only give up when the database itself says the change is invalid (PostgREST error with a code).
+          // Anything else (proxy/network oddities, 4xx without a database answer) keeps the change on the phone
+          // and tries again later, so nothing you did is lost or undone.
+          const text = await res.text().catch(() => '');
+          let dbError = false;
+          try {
+            dbError = !!JSON.parse(text)?.code;
+          } catch {
+            /* not a database answer */
+          }
+          AsyncStorage.setItem('oq:lasterr', JSON.stringify({ at: Date.now(), status: res.status, url: op.url, method: op.method, text: text.slice(0, 300) })).catch(() => {});
+          console.warn('sync failed', op.method, op.url, res.status, text.slice(0, 200));
+          op.tries = (op.tries ?? 0) + 1;
+          if (!dbError && op.tries < 20) {
+            await saveQueue();
+            retryLater(op.tries);
+            return;
+          }
+          onDropped?.(`${res.status} ${text.slice(0, 120)}`);
           setTimeout(() => emitChange(tableOf(op.url)), 0);
         } else await foldIntoSaved(op);
         queue.shift();
