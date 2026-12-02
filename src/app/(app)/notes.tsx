@@ -21,6 +21,8 @@ type Filter = { kind: 'notes' } | { kind: 'reminders' } | { kind: 'archive' } | 
 const TRASH_DAYS = 7;
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+let purged = false;
+
 export default function Notes() {
   const c = useTheme();
   const { session, profile } = useAuth();
@@ -32,8 +34,11 @@ export default function Notes() {
   const [open, setOpen] = useState<Partial<Note> | null>(null);
 
   const { refreshing, reload, loading } = useLoader(async () => {
-    // Empty notes that sat in the trash longer than 7 days are deleted for good.
-    await supabase.from('notes').delete().lt('deleted_at', new Date(Date.now() - TRASH_DAYS * 86_400_000).toISOString());
+    // Notes that sat in the trash longer than 7 days are deleted for good (once per app start, in the background).
+    if (!purged) {
+      purged = true;
+      supabase.from('notes').delete().lt('deleted_at', new Date(Date.now() - TRASH_DAYS * 86_400_000).toISOString()).then(() => {});
+    }
     const res = await supabase.from('notes').select('*').order('last_modified', { ascending: false }).limit(1000);
     setNotes(must(res));
   }, []);

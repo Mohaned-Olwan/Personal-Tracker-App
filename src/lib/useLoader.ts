@@ -16,7 +16,11 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
   const loadRef = useRef(load);
   loadRef.current = load;
 
+  const busy = useRef(false);
+  const lastStart = useRef(0);
   const run = useCallback(async () => {
+    busy.current = true;
+    lastStart.current = Date.now();
     try {
       await loadRef.current();
       setError(null);
@@ -29,6 +33,7 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
         toast("Couldn't load. Pull down to try again", { icon: 'cloud-offline', tone: 'bad' });
       }
     } finally {
+      busy.current = false;
       setLoading(false);
     }
   }, []);
@@ -41,8 +46,12 @@ export function useLoader(load: () => Promise<void>, deps: unknown[]) {
       // fresh data arrived in the background (or a save happened): re-read quietly, once per burst
       let pending: ReturnType<typeof setTimeout> | null = null;
       const off = onDataChanged(() => {
+        // a change made by this screen's own load (or right as it reloads itself) must not trigger another load
+        if (busy.current) return;
         if (pending) clearTimeout(pending);
-        pending = setTimeout(() => run(), 250);
+        pending = setTimeout(() => {
+          if (!busy.current && Date.now() - lastStart.current > 600) run();
+        }, 300);
       });
       return () => {
         clearTimeout(t);

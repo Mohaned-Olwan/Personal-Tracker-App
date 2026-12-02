@@ -37,8 +37,10 @@ export function ChoiceHost() {
     emit();
     req.resolve(v);
   };
+  // Mounted only while asking, so it opens on top of any sheet that is already open (e.g. "Delete task?" over the task editor).
+  if (!req) return null;
   return (
-    <Modal visible={!!req} transparent animationType="none" onRequestClose={() => close(null)} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={() => close(null)} statusBarTranslucent>
       <ModalBackdrop onPress={() => close(null)} style={{ justifyContent: 'flex-end', padding: 12 }}>
         {req ? (
           <DialogCard

@@ -80,6 +80,7 @@ function init(): Promise<void> {
         const [i, q] = await AsyncStorage.multiGet([IDX, QKEY]);
         idx = i[1] ? JSON.parse(i[1]) : {};
         queue = q[1] ? JSON.parse(q[1]) : [];
+        queue = collapse(queue);
       } catch {
         idx = {};
         queue = [];
@@ -211,6 +212,23 @@ export function setTokenProvider(fn: () => Promise<string | null>) {
 
 let flushing: Promise<void> | null = null;
 /** Send queued changes in order. Stops at the first network problem and tries again later. */
+/**
+ * Same change queued again (e.g. "delete trash older than <now>" with a newer time): keep only the newest.
+ * The key is the URL with timestamps removed, so deletes of different rows are never merged.
+ */
+const opKey = (o: Op) => `${o.method} ${o.url.replace(/\d{4}-\d{2}-\d{2}T[\d:.%A-Z]+/gi, 'T')}`;
+function collapse(ops: Op[]): Op[] {
+  const out: Op[] = [];
+  for (const o of ops) {
+    if (o.method === 'DELETE') {
+      const i = out.findIndex((x) => x.method === 'DELETE' && opKey(x) === opKey(o));
+      if (i >= 0) out.splice(i, 1);
+    }
+    out.push(o);
+  }
+  return out;
+}
+
 export function flushQueue(): Promise<void> {
   if (flushing) return flushing;
   flushing = (async () => {
@@ -228,7 +246,12 @@ export function flushQueue(): Promise<void> {
         if (token || stale) headers.Authorization = token ? `Bearer ${token}` : stale!;
         let res: Response;
         try {
-          res = await realFetch(op.url, { method: op.method, headers, body: op.body ?? undefined });
+          const t = withTimeout(20_000);
+          try {
+            res = await realFetch(op.url, { method: op.method, headers, body: op.body ?? undefined, signal: t.signal });
+          } finally {
+            t.done();
+          }
         } catch {
           setStatus({ online: false });
           return; // still offline: keep everything queued
@@ -440,7 +463,8 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
       }
     }
     if (status.online) {
-      if (queue.length) await flushQueue(); // send waiting changes first so the server answer includes them
+      // never wait for waiting changes: read now, then lay the waiting changes over the answer
+      if (queue.length) flushQueue();
       const gen = genOf(table);
       const t = withTimeout(12_000, init0?.signal);
       try {
@@ -504,8 +528,10 @@ export const offlineFetch: typeof fetch = async (input, init0) => {
   // queue it and answer as if it was saved (online: sent right after, in the background)
   const op: Op = { id: uuid(), method, url, headers, body, at: Date.now() };
   writeGen.set(table, genOf(table) + 1);
-  queue.push(op);
+  queue = collapse([...queue, op]);
   await saveQueue();
+  setStatus({ pending: queue.length });
+  // other open screens re-read (a screen ignores changes it makes while it is loading, so this can't loop)
   emitChange(table);
   if (status.online) setTimeout(() => flushQueue(), 0);
 
@@ -536,7 +562,7 @@ async function revalidate(key: string, url: string, init0: RequestInit | undefin
   if (inflight.has(key)) return;
   inflight.add(key);
   try {
-    if (queue.length) await flushQueue();
+    if (queue.length) flushQueue();
     const table = tableOf(url);
     const gen = genOf(table);
     const headers = init0?.headers ? hdrs(init0.headers) : await authHeaders(accept);
