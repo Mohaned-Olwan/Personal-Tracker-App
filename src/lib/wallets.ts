@@ -11,16 +11,6 @@ export async function loadWallets(): Promise<Wallet[]> {
   return (data ?? []) as Wallet[];
 }
 
-/**
- * Same account/card? Banks show different lengths of the same ending ("…8013" in one SMS, "…-013" in another),
- * so the shorter one only has to match the end of the longer one (3 digits at least).
- */
-export const sameEnding = (a?: string | null, b?: string | null) => {
-  const x = (a ?? '').replace(/\D/g, ''), y = (b ?? '').replace(/\D/g, '');
-  if (x.length < 3 || y.length < 3) return false;
-  return x.length <= y.length ? y.endsWith(x) : x.endsWith(y);
-};
-
 const norm = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z0-9؀-ۿ]/g, '');
 
 /** Wallets whose SMS rules match this message (sender, and card ending when the rule lists cards). */
@@ -28,22 +18,38 @@ export function walletsFor(sender: string | null, card: string | null, wallets: 
   const s = norm(sender);
   if (!s) return [];
   return wallets.filter((w) =>
-    (w.sms_rules ?? []).some((r) => norm(r.sender) === s && (!r.cards?.length || (!!card && r.cards.some((c) => sameEnding(c, card))))),
+    (w.sms_rules ?? []).some((r) => norm(r.sender) === s && (!r.cards?.length || (!!card && r.cards.includes(card)))),
   );
 }
 
-/** Senders and the card endings seen in their messages, for the wallet setup. */
-export async function knownCards(extraSenders: string[] = []): Promise<{ sender: string; cards: string[] }[]> {
-  const { data } = await supabase.from('money_inbox').select('sender,card,to_card').not('sender', 'is', null).limit(3000);
-  const map = new Map<string, Set<string>>();
-  for (const s of extraSenders) map.set(s, map.get(s) ?? new Set());
-  for (const r of (data ?? []) as { sender: string; card: string | null; to_card: string | null }[]) {
-    const set = map.get(r.sender) ?? new Set<string>();
-    if (r.card) set.add(r.card);
-    if (r.to_card) set.add(r.to_card); // the receiving side of an own transfer is your account/card too
-    map.set(r.sender, set);
+/** What an ending is, read from the message wording (account vs card). */
+export type EndingKind = 'account' | 'card';
+const kindIn = (text: string, digits: string): EndingKind | undefined => {
+  const i = text.indexOf(digits);
+  if (i < 0) return undefined;
+  const before = text.slice(Math.max(0, i - 40), i).toLowerCase();
+  const lastAcct = Math.max(before.lastIndexOf('account'), before.lastIndexOf('a/c'), before.lastIndexOf('acct'), before.lastIndexOf('حساب'), before.lastIndexOf('transfer from'));
+  const lastCard = Math.max(before.lastIndexOf('card'), before.lastIndexOf('بطاق'));
+  if (lastAcct < 0 && lastCard < 0) return undefined;
+  return lastAcct > lastCard ? 'account' : 'card';
+};
+
+/** Senders and the account/card endings seen in their messages, for the wallet setup. */
+export async function knownCards(extraSenders: string[] = []): Promise<{ sender: string; cards: string[]; kinds: Record<string, EndingKind> }[]> {
+  const { data } = await supabase.from('money_inbox').select('sender,card,to_card,kind,preview').not('sender', 'is', null).limit(3000);
+  const map = new Map<string, { cards: Set<string>; kinds: Record<string, EndingKind> }>();
+  const get = (s: string) => map.get(s) ?? (map.set(s, { cards: new Set(), kinds: {} }), map.get(s)!);
+  for (const s of extraSenders) get(s);
+  for (const r of (data ?? []) as { sender: string; card: string | null; to_card: string | null; kind: string | null; preview: string | null }[]) {
+    const e = get(r.sender);
+    for (const d of [r.card, r.to_card]) {
+      if (!d) continue;
+      e.cards.add(d); // the receiving side of an own transfer is your account/card too
+      const k = r.kind === 'self_transfer' && d === r.card ? 'account' : kindIn(r.preview ?? '', d);
+      if (k && !e.kinds[d]) e.kinds[d] = k;
+    }
   }
-  // "013" and "8013" are the same account: keep the longer ending only
-  const merge = (cards: Set<string>) => [...cards].filter((c) => ![...cards].some((o) => o !== c && o.length > c.length && sameEnding(o, c))).sort();
-  return [...map.entries()].map(([sender, cards]) => ({ sender, cards: merge(cards) })).sort((a, b) => a.sender.localeCompare(b.sender));
+  return [...map.entries()]
+    .map(([sender, e]) => ({ sender, cards: [...e.cards].sort(), kinds: e.kinds }))
+    .sort((a, b) => a.sender.localeCompare(b.sender));
 }

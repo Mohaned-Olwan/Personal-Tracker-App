@@ -61,7 +61,7 @@ function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClo
   const [name, setName] = useState(w.name ?? '');
   const [color, setColor] = useState(w.color ?? WALLET_COLORS[0]);
   const [rules, setRules] = useState<SmsRule[]>(w.sms_rules ?? []);
-  const [sources, setSources] = useState<{ sender: string; cards: string[] }[] | null>(null);
+  const [sources, setSources] = useState<{ sender: string; cards: string[]; kinds: Record<string, 'account' | 'card'> }[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   React.useEffect(() => {
@@ -131,10 +131,10 @@ function WalletEditor({ w, onClose, onSaved, bare }: { w: Partial<Wallet>; onClo
             {r ? (
               src.cards.length ? (
                 <>
-                  <Muted style={{ fontSize: 12 }}>Which cards? Pick one or more</Muted>
+                  <Muted style={{ fontSize: 12 }}>Which accounts and cards? Pick one or more</Muted>
                   <Row gap={8} style={{ flexWrap: 'wrap' }}>
-                    <Chip label="All cards" active={!r.cards.length} onPress={() => toggleCard(src.sender, null)} />
-                    {src.cards.map((card) => <Chip key={card} label={`•${card}`} active={r.cards.includes(card)} onPress={() => toggleCard(src.sender, card)} />)}
+                    <Chip label="All" active={!r.cards.length} onPress={() => toggleCard(src.sender, null)} />
+                    {src.cards.map((card) => <Chip key={card} label={`${src.kinds[card] === 'account' ? 'Account' : src.kinds[card] === 'card' ? 'Card' : ''} •${card}`.trim()} active={r.cards.includes(card)} onPress={() => toggleCard(src.sender, card)} />)}
                   </Row>
                 </>
               ) : (
