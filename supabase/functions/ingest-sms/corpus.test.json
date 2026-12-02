@@ -5796,5 +5796,15 @@
    "currency": "EGP"
   },
   "src": "kai/hsbc-self-transfer"
+ },
+ {
+  "sender": "HSBC",
+  "text": "From HSBC: 25NOV26 Salary to 025-172***-013 EGP 29,289.51+ Your available balance is EGP 29,309.51",
+  "expect": {
+   "direction": "in",
+   "amount": 29289.51,
+   "currency": "EGP"
+  },
+  "src": "kai/hsbc-salary"
  }
 ]

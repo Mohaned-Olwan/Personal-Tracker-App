@@ -107,6 +107,9 @@ const MERCH_IN = [
 ];
 const CARD = /(?:ending(?: with| in)?|end(?:ing)?\s*no\.?|card(?: no\.?)?\s*[x*]+|a\/?c(?:count)?(?: no\.?)?\s*[x*]*|\*{2,}|[xX]{2,}|المنتهي(?:ة)? ب(?:ـ)?\s*\**|رقم\s*\*+|ب\s*\*+)\s*(\d{3,4})\b/i;
 
+const MASKED_ACCT = /\b\d{2,}[\d-]*[*xX]{2,}[-\s]?(\d{3,4})\b/;
+const SALARY = /\b(salary|payroll|wages)\b|مرتب|راتب/i;
+
 const clean = (s?: string) => {
   if (!s) return undefined;
   let m = s.replace(/[*]+\d+/g, '').replace(/\s{2,}/g, ' ').replace(/^[\s:،,-]+|[\s:،,.-]+$/g, '').trim();
@@ -180,7 +183,9 @@ export function parseSms(raw: string): Parsed | null {
       break;
     }
   }
-  const card = s.match(CARD)?.[1];
+  // masked account numbers like "to 025-172***-013": the digits after the mask are the account ending
+  const card = s.match(CARD)?.[1] ?? s.match(MASKED_ACCT)?.[1];
+  if (SALARY.test(s) && direction === 'in') return { direction, amount: Math.round(amt.v * 100) / 100, currency: amt.cur, merchant: 'Salary', card, kind: 'salary' };
   const kind = /\b(atm|withdraw)|سحب/i.test(s) ? 'atm' : /\b(transfer|instapay|ipn|upi|sent|received)\b|تحويل|استلام|وصلك/i.test(s) ? 'transfer' : /فاتورة|\bbill\b|سداد/i.test(s) ? 'bill' : 'purchase';
   return { direction, amount: Math.round(amt.v * 100) / 100, currency: amt.cur, merchant, card, kind };
 }
