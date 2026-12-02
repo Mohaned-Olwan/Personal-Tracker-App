@@ -11,6 +11,16 @@ export async function loadWallets(): Promise<Wallet[]> {
   return (data ?? []) as Wallet[];
 }
 
+/**
+ * Same account/card? Banks show different lengths of the same ending ("…8013" in one SMS, "…-013" in another),
+ * so the shorter one only has to match the end of the longer one (3 digits at least).
+ */
+export const sameEnding = (a?: string | null, b?: string | null) => {
+  const x = (a ?? '').replace(/\D/g, ''), y = (b ?? '').replace(/\D/g, '');
+  if (x.length < 3 || y.length < 3) return false;
+  return x.length <= y.length ? y.endsWith(x) : x.endsWith(y);
+};
+
 const norm = (s?: string | null) => (s ?? '').toLowerCase().replace(/[^a-z0-9؀-ۿ]/g, '');
 
 /** Wallets whose SMS rules match this message (sender, and card ending when the rule lists cards). */
@@ -18,7 +28,7 @@ export function walletsFor(sender: string | null, card: string | null, wallets: 
   const s = norm(sender);
   if (!s) return [];
   return wallets.filter((w) =>
-    (w.sms_rules ?? []).some((r) => norm(r.sender) === s && (!r.cards?.length || (!!card && r.cards.includes(card)))),
+    (w.sms_rules ?? []).some((r) => norm(r.sender) === s && (!r.cards?.length || (!!card && r.cards.some((c) => sameEnding(c, card))))),
   );
 }
 
@@ -33,5 +43,7 @@ export async function knownCards(extraSenders: string[] = []): Promise<{ sender:
     if (r.to_card) set.add(r.to_card); // the receiving side of an own transfer is your account/card too
     map.set(r.sender, set);
   }
-  return [...map.entries()].map(([sender, cards]) => ({ sender, cards: [...cards].sort() })).sort((a, b) => a.sender.localeCompare(b.sender));
+  // "013" and "8013" are the same account: keep the longer ending only
+  const merge = (cards: Set<string>) => [...cards].filter((c) => ![...cards].some((o) => o !== c && o.length > c.length && sameEnding(o, c))).sort();
+  return [...map.entries()].map(([sender, cards]) => ({ sender, cards: merge(cards) })).sort((a, b) => a.sender.localeCompare(b.sender));
 }
