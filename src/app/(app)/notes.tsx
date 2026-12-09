@@ -477,19 +477,35 @@ function NoteCard({
   const open = items.filter((i) => !i.done);
   const done = items.filter((i) => i.done);
   const showTools = canHover && (hover || palette) && !selecting;
+  // Hover is tracked on the whole card (its buttons included) with a short grace period, so moving onto
+  // the toolbar, the tick or the colour dots never makes the tools vanish.
+  const leaveT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (leaveT.current) clearTimeout(leaveT.current);
+  }, []);
+  const hoverProps = canHover
+    ? ({
+        onMouseEnter: () => {
+          if (leaveT.current) clearTimeout(leaveT.current);
+          setHover(true);
+        },
+        onMouseLeave: () => {
+          if (leaveT.current) clearTimeout(leaveT.current);
+          leaveT.current = setTimeout(() => {
+            setHover(false);
+            setPalette(false);
+          }, 180);
+        },
+      } as object)
+    : {};
   return (
-    <Reanimated.View style={[enter, press.style]}>
+    <Reanimated.View style={[enter, press.style]} {...hoverProps}>
       <Pressable
         onPress={onOpen}
         onLongPress={onSelect}
         delayLongPress={350}
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
-        onHoverIn={() => setHover(true)}
-        onHoverOut={() => {
-          setHover(false);
-          setPalette(false);
-        }}
         accessibilityRole="button"
         accessibilityState={{ selected }}
         accessibilityLabel={n.note_subject || n.note?.slice(0, 40) || 'Note'}
