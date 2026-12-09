@@ -297,15 +297,15 @@ export function tap(kind: 'light' | 'success' | 'warning' = 'light') {
 
 /* ---------- toast ("Logged ✓") ---------- */
 
-type ToastMsg = { id: number; text: string; icon: React.ComponentProps<typeof Ionicons>['name']; tone: 'good' | 'bad' };
+type ToastMsg = { id: number; text: string; icon: React.ComponentProps<typeof Ionicons>['name']; tone: 'good' | 'bad'; action?: { label: string; onPress: () => void } };
 let push: ((m: ToastMsg) => void) | null = null;
 let seq = 0;
 
 /** Show a short animated confirmation. Use after every successful log/save. */
-export function toast(text = 'Logged', opts?: { icon?: ToastMsg['icon']; tone?: 'good' | 'bad' }) {
+export function toast(text = 'Logged', opts?: { icon?: ToastMsg['icon']; tone?: 'good' | 'bad'; action?: ToastMsg['action'] }) {
   const tone = opts?.tone ?? 'good';
   tap(tone === 'good' ? 'success' : 'warning');
-  push?.({ id: ++seq, text, icon: opts?.icon ?? (tone === 'good' ? 'checkmark-circle' : 'alert-circle'), tone });
+  push?.({ id: ++seq, text, icon: opts?.icon ?? (tone === 'good' ? 'checkmark-circle' : 'alert-circle'), tone, action: opts?.action });
 }
 
 export function ToastHost() {
@@ -328,7 +328,7 @@ export function ToastHost() {
       ]).start();
       timer.current = setTimeout(() => {
         Animated.timing(v, { toValue: 0, duration: 220, useNativeDriver: native }).start(() => setMsg(null));
-      }, 1600);
+      }, m.action ? 5000 : 1600);
     };
     return () => {
       push = null;
@@ -338,7 +338,7 @@ export function ToastHost() {
   if (!msg) return null;
   const col = msg.tone === 'good' ? c.accent : c.danger;
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', zIndex: 9999 }]}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: 'center', zIndex: 9999 }]}>
       <Animated.View
         style={{
           marginTop: insets.top + 12,
@@ -366,6 +366,21 @@ export function ToastHost() {
           <Ionicons name={msg.icon} size={22} color={col} />
         </Animated.View>
         <Text style={{ color: c.dark ? '#F5F5F7' : '#111', fontWeight: '600', fontSize: 14 }}>{msg.text}</Text>
+        {msg.action ? (
+          <Pressable
+            hitSlop={10}
+            accessibilityRole="button"
+            onPress={() => {
+              const a = msg.action!;
+              if (timer.current) clearTimeout(timer.current);
+              setMsg(null);
+              a.onPress();
+            }}
+            style={{ paddingHorizontal: 8, paddingVertical: 4, marginLeft: 4 }}
+          >
+            <Text style={{ color: c.accent, fontWeight: '700', fontSize: 14 }}>{msg.action.label}</Text>
+          </Pressable>
+        ) : null}
       </Animated.View>
     </View>
   );
